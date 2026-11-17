@@ -239,6 +239,32 @@ static vector<vector<int> > buildAdjacency(const vector<ResidueInfo>& topologyIn
     return adj;
 }
 
+// An angle is "bent" when it is far enough from 0 and 180 degrees for a
+// dihedral that uses it to be well defined.
+static bool bentAngle(double a) {
+    return !std::isnan(a) && a >= 5.0 && a <= 175.0;
+}
+
+// Nearest atom, through bonds on b's side (never through c or d), that lies
+// off the b-c axis. Returns -1 if every atom on that side is on the axis.
+static int offAxisAtom(const Atom atoms[], const vector<vector<int> >& adj,
+                       int b, int c, int d) {
+    vector<int> queue(1, b);
+    vector<char> seen(adj.size(), 0);
+    seen[b] = seen[c] = seen[d] = 1;
+    for (size_t q = 0; q < queue.size(); ++q) {
+        int u = queue[q];
+        for (size_t n = 0; n < adj[u].size(); ++n) {
+            int v = adj[u][n];
+            if (seen[v]) continue;
+            seen[v] = 1;
+            if (bentAngle(Angle(atoms[v], atoms[b], atoms[c]))) return v;
+            queue.push_back(v);   // on the axis: keep walking along the chain
+        }
+    }
+    return -1;
+}
+
 void writeInternalCoordinateTable(const Atom atoms[], int numAtoms, std::ostream& out,
                                   const vector<vector<int> >& adj) {
     // Walk genuine bonded paths A-B-C-D rather than every quadruple of atoms.
@@ -278,6 +304,74 @@ void writeInternalCoordinateTable(const Atom atoms[], int numAtoms, std::ostream
         }
     }
     std::cout << "IC table: " << emitted << " bonded-path entries" << std::endl;
+
+    // ---- linear groups (alkyne, nitrile, azide, allene) -------------------
+    // The loop above skips every bonded path that contains a ~180 degree
+    // angle, so an atom inside a linear group, or the first atom beyond one,
+    // could be left with no entry at all and psfgen would have to improvise
+    // its position.
+    //
+    // psfgen places atom D of "IC A B C D" at distance CD from C, at angle
+    // B-C-D, rotated by the dihedral about the B->C axis in the frame that
+    // A, B and C define. Two facts make linear groups tractable:
+    //   * if B-C-D is linear, D lies on the B->C axis and the dihedral drops
+    //     out, so D is placed exactly whatever the dihedral says;
+    //   * A only has to lie off the B-C axis; it need not be bonded to B.
+    // So for each (B, C, D) the loop above could not serve, take the nearest
+    // off-axis atom on B's side as A.
+    //
+    // An entry whose B-C-D is linear cannot be run backwards: that would
+    // place A from three collinear atoms. Its A-B distance is written as
+    // 0.0000, which psfgen reads as "unknown" and uses only as a last resort.
+    long linear = 0;
+    for (int k = 0; k < numAtoms; ++k) {                 // C
+        for (size_t ll = 0; ll < adj[k].size(); ++ll) {
+            int l = adj[k][ll];                          // D, bonded to C
+            for (size_t jj = 0; jj < adj[k].size(); ++jj) {
+                int j = adj[k][jj];                      // B, bonded to C
+                if (j == l) continue;
+
+                double angleBCD = Angle(atoms[j], atoms[k], atoms[l]);
+                if (std::isnan(angleBCD) || angleBCD < 5.0) continue;
+                bool bcdBent = bentAngle(angleBCD);
+
+                // already written by the bonded-path loop?
+                bool covered = false;
+                if (bcdBent) {
+                    for (size_t ii = 0; ii < adj[j].size() && !covered; ++ii) {
+                        int i = adj[j][ii];
+                        if (i == k || i == l) continue;
+                        if (bentAngle(Angle(atoms[i], atoms[j], atoms[k])) &&
+                            !std::isnan(dihedral(atoms[i], atoms[j], atoms[k], atoms[l])))
+                            covered = true;
+                    }
+                }
+                if (covered) continue;
+
+                int i = offAxisAtom(atoms, adj, j, k, l);   // A
+                if (i < 0) continue;
+
+                double distAB = Distance(atoms[i], atoms[j]);
+                double distCD = Distance(atoms[k], atoms[l]);
+                double angleABC = Angle(atoms[i], atoms[j], atoms[k]);
+                double dihedralABCD = dihedral(atoms[i], atoms[j], atoms[k], atoms[l]);
+                if (distAB == 0 || distCD == 0) continue;
+                if (std::isnan(dihedralABCD)) {
+                    if (bcdBent) continue;       // cannot orient D without it
+                    dihedralABCD = 0.0;          // D is on the axis: irrelevant
+                }
+
+                out << "IC " << atoms[i].type << " " << atoms[j].type << " "
+                    << atoms[k].type << " " << atoms[l].type << "  ";
+                if (bcdBent) out << distAB; else out << "0.0000";
+                out << " " << angleABC << "  " << dihedralABCD << " "
+                    << angleBCD << "  " << distCD << std::endl;
+                ++linear;
+            }
+        }
+    }
+    if (linear)
+        std::cout << "IC table: " << linear << " entries for linear groups" << std::endl;
 
     // Add an additional line at the end
     out << "IC -C   CA   *N   HN1   1.3482 123.5700  180.0000 115.1100  0.9988" << std::endl;

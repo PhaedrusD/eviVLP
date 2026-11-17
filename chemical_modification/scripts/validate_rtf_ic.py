@@ -11,7 +11,12 @@ Checks per residue:
   2. every atom name used in BOND/IC lines exists in the residue (catches
      CHARMM22-era names such as HN for the amide hydrogen, which is H in
      CHARMM36/CGenFF)
-  3. every atom has at least one non-degenerate IC that could place it
+  3. every atom has at least one non-degenerate IC that could place it. An IC
+     "A B C D" places D from the C-D distance and B-C-D angle, and A from the
+     A-B distance and A-B-C angle; psfgen treats a zero distance or angle as
+     unknown, so an end whose values are zero does not count. (The IC writer
+     zeroes the A-B distance on purpose for entries in linear groups, where
+     only D can be placed.)
 
 Exit 1 if any check fails.
 """
@@ -39,7 +44,7 @@ def blocks(path):
 
 
 def check(name, lines):
-    atoms, ics, bonds, bad = [], [], [], []
+    atoms, ics, ends, bonds, bad = [], [], [], [], []
     for l in lines:
         p = l.split('!')[0].split()   # drop trailing comments
         if not p:
@@ -48,6 +53,11 @@ def check(name, lines):
             atoms.append(p[1])
         elif p[0] == 'IC' and len(p) >= 5:
             ics.append([a.lstrip('*') for a in p[1:5]])
+            try:
+                d_ab, a_abc, _, a_bcd, d_cd = (float(x) for x in p[5:10])
+            except ValueError:
+                d_ab = a_abc = a_bcd = d_cd = 1.0      # unparsable: assume usable
+            ends.append((d_ab > 0 and a_abc > 0, d_cd > 0 and a_bcd > 0))
         elif p[0] == 'BOND':
             bonds += p[1:]
     known = set(atoms) | EXTERNAL
@@ -64,7 +74,14 @@ def check(name, lines):
         ok = False
         bad.append(f"  atom names used but not defined in the residue: {unknown}")
 
-    placeable = {q[3] for q in ics if len(set(q)) == 4} | {q[0] for q in ics if len(set(q)) == 4}
+    placeable = set()
+    for q, (first_ok, last_ok) in zip(ics, ends):
+        if len(set(q)) != 4:
+            continue
+        if first_ok:
+            placeable.add(q[0])
+        if last_ok:
+            placeable.add(q[3])
     orphans = [a for a in atoms if a not in placeable]
     if orphans:
         ok = False
