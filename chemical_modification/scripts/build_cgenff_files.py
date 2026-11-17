@@ -11,6 +11,10 @@ builds the three files the GUI reads from CGenFF 4.6 inside it:
 
 usage:
   python3 build_cgenff_files.py <toppar archive .tgz or folder> [run folder]
+  python3 build_cgenff_files.py --check <toppar archive .tgz or folder>
+
+--check only reports (by exit status) whether the archive holds the official
+CGenFF 4.6 files; setup.sh uses it to pick a usable archive.
 
 The archive may be toppar_c36_jul22.tgz, toppar_c36_jul24.tgz or
 toppar_c36_feb26.tgz (which ships CGenFF 4.6 as *_cgenff_v4.6.*). Both input
@@ -48,8 +52,11 @@ def sha(data):
     return hashlib.sha256(data).hexdigest()
 
 
-def find_inputs(source):
-    """Return {kind: bytes} for the CGenFF 4.6 rtf and prm in an archive or folder."""
+def find_inputs(source, quiet=False):
+    """Return {kind: bytes} for the CGenFF 4.6 rtf and prm in an archive or folder.
+
+    With quiet=True an unusable source returns None instead of exiting.
+    """
     found = {}
     want = {"rtf": (RTF_NAMES, RTF_SHA), "prm": (PRM_NAMES, PRM_SHA)}
 
@@ -67,11 +74,19 @@ def find_inputs(source):
                 p = os.path.join(root, f)
                 consider(p, lambda p=p: open(p, "rb").read())
     else:
-        with tarfile.open(source, "r:*") as tar:
-            for m in tar.getmembers():
-                if m.isfile():
-                    consider(m.name, lambda m=m: tar.extractfile(m).read())
+        try:
+            with tarfile.open(source, "r:*") as tar:
+                for m in tar.getmembers():
+                    if m.isfile():
+                        consider(m.name, lambda m=m: tar.extractfile(m).read())
+        except (tarfile.TarError, OSError, EOFError) as e:
+            if quiet:
+                return None
+            sys.exit(f"error: {source} could not be read as a toppar archive ({e}).\n"
+                     "       Delete it and re-run ./setup.sh to download it again.")
     missing = [k for k in want if k not in found]
+    if missing and quiet:
+        return None
     if missing:
         sys.exit(
             f"error: {source} does not contain the official CGenFF 4.6 "
@@ -156,7 +171,14 @@ def main():
     if len(sys.argv) < 2 or sys.argv[1] in ("-h", "--help"):
         print(__doc__.strip())
         sys.exit(0 if len(sys.argv) > 1 else 1)
+    if sys.argv[1] == "--check":
+        if len(sys.argv) < 3:
+            sys.exit("usage: build_cgenff_files.py --check <toppar archive or folder>")
+        src = os.path.abspath(os.path.expanduser(sys.argv[2]))
+        sys.exit(0 if os.path.exists(src) and find_inputs(src, quiet=True) else 1)
     source = os.path.abspath(os.path.expanduser(sys.argv[1]))
+    if not os.path.exists(source):
+        sys.exit(f"error: {source} does not exist")
     run = os.path.abspath(os.path.expanduser(sys.argv[2] if len(sys.argv) > 2 else "."))
 
     residues = next((p for p in (os.path.join(run, RESIDUES),

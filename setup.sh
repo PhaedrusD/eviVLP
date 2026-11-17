@@ -72,8 +72,13 @@ else
     TOPPAR_URL="https://mackerell.umaryland.edu/download.php?filename=CHARMM_ff_params_files/toppar_c36_jul24.tgz"
     TOPPAR="${EVIVLP_TOPPAR:-}"
     if [ -z "$TOPPAR" ]; then
-        for f in "$RUN_DIR"/toppar_c36_*.tgz "$HOME"/Downloads/toppar_c36_*.tgz; do
-            [ -f "$f" ] && TOPPAR="$f" && break
+        # use the first saved archive that really holds CGenFF 4.6 (an older
+        # or incomplete download is skipped, not treated as an error)
+        for f in "$RUN_DIR"/toppar_c36_*.tgz "$HOME"/Downloads/toppar_c36_*.tgz \
+                 "$HOME"/Downloads/toppar_c36_*.tar "$HOME"/Downloads/toppar_c36_*.tar.gz; do
+            if [ -f "$f" ] && python3 "$RUN_DIR/build_cgenff_files.py" --check "$f"; then
+                TOPPAR="$f"; break
+            fi
         done
     fi
     if [ -z "$TOPPAR" ]; then
@@ -83,7 +88,7 @@ else
             rm -f "$TOPPAR"
             warn "download failed. Download toppar_c36_jul24.tgz yourself from"
             warn "  https://mackerell.umaryland.edu/charmm_ff.shtml"
-            warn "save it in ~/Downloads (leave it as a .tgz), then re-run ./setup.sh"
+            warn "save it in ~/Downloads (as the .tgz, or the .tar Safari unpacks it to), then re-run ./setup.sh"
             exit 1
         fi
     fi

@@ -51,3 +51,6 @@ chemical_modification/data/top_all36_cgenff_CBD.rtf
 chemical_modification/data/top_all36_cgenff_CBD_template.rtf
 chemical_modification/data/par_all36_cgenff.prm
 chemical_modification/data/par_all36_cgenff_release_v4.6.prm
+
+# per-run output, rebuilt from par_GUI_template.prm by Run Renaming
+chemical_modification/data/par_GUI.prm
