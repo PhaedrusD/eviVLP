@@ -8,7 +8,9 @@
 #
 # What it does: checks the build prerequisites (installing them with Homebrew
 # on macOS when it can), lays out the flat run folder the GUI needs, builds the
-# GUI and the IC generators there, and reports where VMD and NAMD were found.
+# GUI and the IC generators there, downloads the CGenFF force field from its
+# official source and builds eviVLP's copies of it, and reports where VMD and
+# NAMD were found.
 # Re-running it is safe: files you edited in the run folder are never
 # overwritten (sync_repo.py skips a newer destination).
 set -e
@@ -61,6 +63,37 @@ done
 echo
 echo "2. Run folder (flat layout of chemical_modification/{src,scripts,tcl,data})"
 python3 "$REPO/sync_repo.py" --pull --module chemical_modification --gui "$RUN_DIR" | tail -4
+
+echo
+echo "2b. CGenFF 4.6 (downloaded from the MacKerell lab; eviVLP does not redistribute it)"
+if [ -f "$RUN_DIR/top_all36_cgenff_CBD_template.rtf" ] && [ -f "$RUN_DIR/par_all36_cgenff.prm" ]; then
+    ok "CGenFF files already built in the run folder"
+else
+    TOPPAR_URL="https://mackerell.umaryland.edu/download.php?filename=CHARMM_ff_params_files/toppar_c36_jul24.tgz"
+    TOPPAR="${EVIVLP_TOPPAR:-}"
+    if [ -z "$TOPPAR" ]; then
+        for f in "$RUN_DIR"/toppar_c36_*.tgz "$HOME"/Downloads/toppar_c36_*.tgz; do
+            [ -f "$f" ] && TOPPAR="$f" && break
+        done
+    fi
+    if [ -z "$TOPPAR" ]; then
+        TOPPAR="$RUN_DIR/toppar_c36_jul24.tgz"
+        echo "  downloading toppar_c36_jul24.tgz (CHARMM36 + CGenFF force-field files)..."
+        if ! curl -fL --retry 2 -o "$TOPPAR" "$TOPPAR_URL"; then
+            rm -f "$TOPPAR"
+            warn "download failed. Download toppar_c36_jul24.tgz yourself from"
+            warn "  https://mackerell.umaryland.edu/charmm_ff.shtml"
+            warn "save it in ~/Downloads (leave it as a .tgz), then re-run ./setup.sh"
+            exit 1
+        fi
+    fi
+    if python3 "$RUN_DIR/build_cgenff_files.py" "$TOPPAR" "$RUN_DIR"; then
+        ok "CGenFF files built from $(basename "$TOPPAR")"
+    else
+        warn "could not build the CGenFF files from $TOPPAR (see the message above)."
+        exit 1
+    fi
+fi
 
 echo
 echo "3. Build"

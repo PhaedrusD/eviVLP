@@ -43,3 +43,11 @@ __pycache__/
 
 # scratch: files the session could not delete; safe to rm
 _to_delete/
+
+# CGenFF is not redistributed: setup.sh downloads the official release and
+# scripts/build_cgenff_files.py builds these in the run folder.
+toppar_c36_*.tgz
+chemical_modification/data/top_all36_cgenff_CBD.rtf
+chemical_modification/data/top_all36_cgenff_CBD_template.rtf
+chemical_modification/data/par_all36_cgenff.prm
+chemical_modification/data/par_all36_cgenff_release_v4.6.prm
