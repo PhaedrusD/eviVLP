@@ -36,8 +36,10 @@ RTF_SHA = "e65b135e6fe721a77f89e097318ede9e33d3af19cfb9599788d99ce489f4f81e"
 PRM_SHA = "a648bec684712a56fc64262a6be14613989eb9f2ada9f60223036a9bc6f984cd"
 RTF_NAMES = ("top_all36_cgenff.rtf", "top_all36_cgenff_v4.6.rtf")
 PRM_NAMES = ("par_all36_cgenff.prm", "par_all36_cgenff_v4.6.prm")
-# top_all36_cgenff_CBD_template.rtf exactly as validated with eviVLP
+# top_all36_cgenff_CBD_template.rtf exactly as validated with eviVLP, and the
+# shipped residue file it is built from
 TEMPLATE_SHA = "cf08b3e7341969cb10983f63d7c1865b9af53e01d9c1ad25cb0bc20ff47b6259"
+RESIDUES_SHA = "8ac232e80df904f01627a7f704001493a2d0fa8b53370ddb3aff14884ef282e5"
 
 RESIDUES = "evivlp_cgenff_residues.rtf"
 
@@ -168,16 +170,20 @@ def main():
           "(SHA-256 verified)")
 
     rtf = build_rtf(inputs["rtf"], residues)
-    if sha(rtf) != TEMPLATE_SHA:
-        sys.exit("error: the rebuilt topology does not match the validated "
-                 "top_all36_cgenff_CBD_template.rtf (was evivlp_cgenff_residues.rtf edited?)")
+    if sha(open(residues, "rb").read()) == RESIDUES_SHA:
+        if sha(rtf) != TEMPLATE_SHA:
+            sys.exit("error: the rebuilt topology does not match the validated "
+                     "top_all36_cgenff_CBD_template.rtf")
+        note = "identical to the validated file"
+    else:
+        note = f"built with a locally edited {RESIDUES}"
     with open(os.path.join(run, "top_all36_cgenff_CBD_template.rtf"), "wb") as f:
         f.write(rtf)
     working = os.path.join(run, "top_all36_cgenff_CBD.rtf")
     if not os.path.exists(working):
         with open(working, "wb") as f:
             f.write(rtf)
-    print("  top_all36_cgenff_CBD_template.rtf  (verified)")
+    print(f"  top_all36_cgenff_CBD_template.rtf  ({note})")
 
     release = os.path.join(run, "par_all36_cgenff_release_v4.6.prm")
     with open(release, "wb") as f:
