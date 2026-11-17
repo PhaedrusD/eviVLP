@@ -96,12 +96,9 @@ The CHARMM and CGenFF files are redistributed unmodified apart from the addition
 
 Small molecules added to a VLP are parameterized using the CHARMM General Force Field (CGenFF), the CHARMM family's parameter set for non-polymer organic molecules. CGenFF assigns atom types, partial charges, and bonded/non-bonded parameters from its primary library — derived from QM and condensed-phase data and continuously expanded as new fragments are parameterized — and from analogy-based assignments (with penalty scores) where direct parameters are not yet available. The CGenFF program reads a MOL2-format structure and produces a CHARMM-compatible stream (STR) file containing the residue topology together with any parameters not already in the current CGenFF release. 
 
-eviVLP automates the structural preparation and bookkeeping around this step. After the user supplies the modifying small molecule, the program converts it to MOL2 format with proper atom typing, then proceeds along one of two paths depending on the host operating system:
+eviVLP automates the structural preparation and bookkeeping around this step. After the user supplies the modifying small molecule, the program converts it to MOL2 format with Open Babel, writes the file to disk, and pauses. The user uploads the MOL2 file to the SilcsBio CGenFF web service ([cgenff.silcsbio.com](https://cgenff.silcsbio.com/)) and selects the returned STR file (or the downloaded .zip) in the GUI. The GUI then integrates the topology and parameters into the novel-amino-acid construction and merges them into a custom parameter file alongside the CHARMM36m protein terms.
 
-- **Linux:** the CGenFF command-line application is invoked directly, generating the STR file in place with no user intervention. The resulting topology and parameters are then integrated into the novel-amino-acid construction and merged into a custom parameter file alongside CHARMM36 protein terms.
-- **macOS / Windows:** the CGenFF command-line application is not currently available on these platforms. The GUI instead writes the MOL2 file to disk and pauses, prompting the user to upload it to the SilcsBio CGenFF web service ([cgenff.silcsbio.com](https://cgenff.silcsbio.com/)), download the returned STR file, and place it in the working directory. The GUI then resumes the same downstream integration steps as the Linux path.
-
-Both paths produce equivalent topology and parameter outputs. The Linux path is faster and fully automated; the web path requires a brief manual step but does not require local installation of CGenFF.
+This web step is the same on macOS and Linux; a local CGenFF installation is not required or used. Windows is not currently supported.
 
 ## Status
 
