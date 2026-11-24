@@ -19,6 +19,18 @@ RENAMED type combination is available in the loaded parameter files, and where
 it is not, copies the numbers from the equivalent ORIGINAL-type term, writing
 them into par_GUI.prm under a labelled block. It only ever copies values that a
 force field already defines - it never invents a parameter.
+
+One kind of term has no parameters anywhere, by design: a dihedral that contains
+a linear angle (alkyne, nitrile). CHARMM leaves such dihedrals out of the
+structure, so CGenFF defines nothing for them - but psfgen writes every
+dihedral the bonds imply, and NAMD then stops with
+
+    FATAL ERROR: UNABLE TO FIND DIHEDRAL PARAMETERS FOR CG1T2 CG1T1 CG321 CG321
+
+For those, and only those, this script writes a dihedral with a zero force
+constant. It contributes no energy and no force, which is what CHARMM's
+omission amounts to. "Linear" is read from the force field (an angle whose
+equilibrium value is 175 degrees or more), not from the coordinates.
 """
 import sys
 
@@ -110,6 +122,18 @@ def lookup(table, sec, key):
     return None
 
 
+def linear_angle(tables, types):
+    """True if the force field gives this angle an equilibrium value >= 175."""
+    for table in tables:
+        hit = lookup(table, 'ANGLES', types)
+        if hit:
+            try:
+                return float(hit[0].split()[4]) >= 175.0
+            except (IndexError, ValueError):
+                return False
+    return False
+
+
 def retype(line, n, newtypes):
     """Replace the leading n type fields, keeping the numeric tail unchanged."""
     tail = line.split()[n:]
@@ -163,12 +187,29 @@ def main():
         return (hit, 'CGenFF release') if hit else (None, None)
 
     filled, unresolved, stats, sources = {s: [] for s in NFIELDS}, [], {}, {}
+    zeroed = set()
     for sec in ('BONDS', 'ANGLES', 'DIHEDRALS', 'IMPROPERS'):
         n = NFIELDS[sec]
         for names in sorted(terms[sec]):
             new = tuple(new_types[x] for x in names)
             if lookup(table, sec, new):
                 continue                                  # already available
+            if sec == 'DIHEDRALS' and (new in zeroed or new[::-1] in zeroed):
+                continue
+            # A dihedral through a linear angle: no force field defines one.
+            # Checked before the donor search so a wildcard donor cannot put a
+            # real torsion on it. `filled` already holds this run's angles, but
+            # an angle is linear in the renamed types only if it was linear in
+            # a loaded file, so the loaded tables are enough.
+            if sec == 'DIHEDRALS' and (
+                    linear_angle((table, str_donors, release_donors), new[:3]) or
+                    linear_angle((table, str_donors, release_donors), new[1:])):
+                zeroed.add(new)
+                filled[sec].append(
+                    ' '.join('{:<6}'.format(x) for x in new) +
+                    '     0.0000  1     0.00' +
+                    f'  ! {label} linear angle: CHARMM omits this dihedral; zero term for psfgen/NAMD\n')
+                continue
             old = tuple(old_types.get(x, new_types[x]) for x in names)
             if old == new:
                 unresolved.append((sec, names, new, 'no rename on this term'))
@@ -200,12 +241,23 @@ def main():
           f"-> {total} parameter line(s)")
     if sources:
         print(f"   donor provenance: {sources}")
+    if zeroed:
+        print(f"   {len(zeroed)} dihedral type(s) through a linear angle given a zero term")
     if unresolved:
         real = [u for u in unresolved if not u[3].startswith('no rename')]
         if real:
             print(f"   {len(real)} term(s) with no donor either:")
             for sec, names, new, why in real[:8]:
                 print(f"     [{sec}] {' '.join(names)} = {' '.join(new)}  ({why})")
+        # A term that was never renamed and is still undefined is missing from
+        # the stream file and the release alike. NAMD will stop on it, so say so
+        # here rather than let the minimization be the first to report it.
+        plain = [u for u in unresolved if u[3].startswith('no rename')]
+        if plain:
+            print(f"   WARNING: {len(plain)} term(s) have no parameters in any loaded file;")
+            print(f"            NAMD will stop on the first one it meets:")
+            for sec, names, new, why in plain[:8]:
+                print(f"     [{sec}] {' '.join(names)} = {' '.join(new)}")
 
     import importlib.util
     spec = importlib.util.spec_from_file_location('adder', 'add_naa_params_to_prm.py')
