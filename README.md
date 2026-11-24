@@ -77,7 +77,7 @@ You do not need to obtain any force-field files yourself, and none is stored in 
 
 | Module | File | What it is |
 |---|---|---|
-| both | `top_all36_prot.rtf`, `par_all36m_prot.prm` *(built by setup.sh)* | CHARMM36m protein topology and parameters from the MacKerell lab release; the topology has one line added, `AUTOGENERATE ANGLE DIHE`, which psfgen needs for patched residues, and the parameters are unchanged |
+| both | `top_all36_prot.rtf`, `par_all36m_prot.prm` *(built by setup.sh)* | CHARMM36m protein topology and parameters, copied unchanged from the MacKerell lab release |
 | both | `par_water_ions.inp` *(built by setup.sh)* | CHARMM TIP3P water and ion parameters: the parameter section of the release's `toppar_water_ions.str`, with its SOD–CLA and POT–CLA NBFIX lines switched on |
 | chemical | `par_all36_cgenff.prm` *(built by setup.sh)* | CGenFF 4.6 parameters plus Na⁺/Cl⁻ entries, with the NBFIX pair corrections against nucleic-acid, carbohydrate and lipid types removed (`filter_cgenff_nbfix.py`) so the file loads alongside the protein set in NAMD |
 | chemical | `evivlp_cgenff_residues.rtf` → `top_all36_cgenff_CBD_template.rtf` *(built by setup.sh)* | CGenFF 4.6 topology with five corrections psfgen needs, the protein atom types the eviVLP residues share with CHARMM36m, and the eviVLP residues: `LYE`, `CYE`, `TYE` (modified Lys/Cys/Tyr scaffolds) and `BBQ`, `BBT` (the Qβ Ala1 and TMV Ser1 N-terminus models). **This is the modifiable topology.** Run Renaming regenerates the working `top_all36_cgenff_CBD.rtf` from it on every run, and Create Novel Amino Acid appends the run's `RESI NAA` / `RESI NPC` to that working copy — so edit the template in the run folder, never the working copy |

@@ -5,9 +5,7 @@ eviVLP does not redistribute the CHARMM force-field files. setup.sh downloads
 the official CHARMM36 toppar archive from the MacKerell lab, and this script
 takes the three files the GUIs read from it:
 
-  top_all36_prot.rtf   CHARMM36m protein topology (the released file, plus the
-                       one line "AUTOGENERATE ANGLE DIHE" that psfgen needs
-                       to build angles and dihedrals for patched residues)
+  top_all36_prot.rtf   CHARMM36m protein topology, copied unchanged
   par_all36m_prot.prm  CHARMM36m protein parameters, copied unchanged
   par_water_ions.inp   TIP3P water and ion parameters in the format NAMD reads:
                        the parameter section of toppar_water_ions.str with the
@@ -90,19 +88,13 @@ def find_sources(source):
     return {k: v[1]() for k, v in best.items()}
 
 
-def build_topology(data):
-    text = data.decode("utf-8")
-    lines = text.split("\n")
+def check_topology(data):
+    lines = data.decode("utf-8").split("\n")
     if "CHARMM36 All-Hydrogen Topology" not in "\n".join(lines[:5]):
         sys.exit("error: top_all36_prot.rtf in the archive is not the CHARMM36 protein topology")
     if not any(l.startswith("RESI ALA") for l in lines):
         sys.exit("error: top_all36_prot.rtf in the archive has no RESI ALA")
-    # The file starts with comment lines, the "36  1" version line and a blank line.
-    i = next((k for k, l in enumerate(lines) if re.match(r"^36\s+1\s*$", l)), None)
-    if i is None or lines[i + 1].strip():
-        sys.exit("error: unexpected header in top_all36_prot.rtf; cannot place the AUTOGENERATE line")
-    lines[i + 2:i + 2] = ["AUTOGENERATE ANGLE DIHE", ""]
-    return "\n".join(lines).encode("utf-8")
+    return data
 
 
 def check_parameters(data):
@@ -176,7 +168,7 @@ def main():
                  "https://mackerell.umaryland.edu/charmm_ff.shtml")
 
     outputs = {
-        "top_all36_prot.rtf": build_topology(found["top_all36_prot.rtf"]),
+        "top_all36_prot.rtf": check_topology(found["top_all36_prot.rtf"]),
         "par_all36m_prot.prm": check_parameters(found["par_all36m_prot.prm"]),
         "par_water_ions.inp": build_water_ions(found["toppar_water_ions.str"]),
     }
@@ -192,7 +184,7 @@ def main():
         for name in WANTED:
             f.write(f"  {sha(found[name])}  {name}\n")
     print(f"CHARMM36m files built from {os.path.basename(source)}:")
-    print("  top_all36_prot.rtf   (released file + AUTOGENERATE ANGLE DIHE)")
+    print("  top_all36_prot.rtf   (released file, unchanged)")
     print("  par_all36m_prot.prm  (released file, unchanged)")
     print("  par_water_ions.inp   (parameter section of toppar_water_ions.str)")
 
