@@ -24,16 +24,17 @@ Each project contains:
 - `tcl/` — VMD / NAMD Tcl scripts
 - `data/` — force-field files, structure templates and symmetry matrices (see "What is included" below)
 
-## Quick start (chemical modification GUI)
+## Quick start
 
 ```
 git clone https://github.com/PhaedrusD/eviVLP.git
 cd eviVLP
-./setup.sh                 # run folder defaults to ~/eviVLP_run; pass a path to choose
-cd ~/eviVLP_run && ./GUI
+./setup.sh                          # run folders default to ~/eviVLP_run and ~/eviVLP_run_genetic; pass a path to choose
+cd ~/eviVLP_run && ./GUI            # chemical modification GUI
+cd ~/eviVLP_run_genetic && ./GUI    # genetic modification GUI
 ```
 
-`setup.sh` checks the build prerequisites (installing them with Homebrew on macOS when it can), lays the repository's `src/`, `scripts/`, `tcl/` and `data/` out as the single flat run folder the GUI works in, builds the GUI and the internal-coordinate generators there, and reports where it found VMD and NAMD. Re-running it after a `git pull` refreshes the run folder without overwriting files you have edited there.
+`setup.sh` checks the build prerequisites (installing them with Homebrew on macOS when it can) and then sets up each GUI in its own flat run folder: it lays that project's `src/`, `scripts/`, `tcl/` and `data/` out side by side, builds the GUI and its helper programs there (the internal-coordinate generators for the chemical GUI, the placement programs `rotate` and `rotate_TMV` for the genetic GUI), and reports where it found VMD and NAMD. The two GUIs need separate folders because they use different files with the same names. Re-running `setup.sh` after a `git pull` refreshes the run folders without overwriting files you have edited there.
 
 VMD and NAMD are located at startup — from `EVIVLP_VMD` / `EVIVLP_NAMD` if set, otherwise from the PATH, otherwise from the usual install locations (`/Applications/VMD*.app`, `~/Downloads/NAMD*`). The status log's first lines show which were chosen.
 
@@ -60,7 +61,7 @@ If you are trying eviVLP for the first time, start with case study 1: it exercis
 Software you install:
 
 - A C++17 compiler and wxWidgets 3.x (`brew install wxwidgets` on macOS)
-- Python 3 with NumPy and Biopython (`pip install numpy biopython`); the genetic-modification GUI additionally needs MDAnalysis
+- Python 3 with NumPy and Biopython (`pip install numpy biopython`); the genetic-modification GUI additionally needs MDAnalysis (`pip install MDAnalysis`)
 - Open Babel (`brew install open-babel`) — converts the drug structure to MOL2
 - VMD 1.9.4 or later (psfgen and viewing)
 - NAMD 3.x (minimisation)
@@ -68,7 +69,7 @@ Software you install:
   On a Mac, download the VMD and NAMD builds that match your processor: **ARM64** for Apple silicon (M-series), **x86_64** for Intel. `uname -m` tells you which you have. The wrong one fails with "Bad CPU type in executable"; `setup.sh` and the GUI's startup log both check for this and say what to do. Any recent version works, installed anywhere normal.
 - An account on the [CGenFF web service](https://cgenff.silcsbio.com/) — the GUI writes the MOL2 files, you upload them there and import the returned stream files
 
-`setup.sh` checks and, on macOS, installs the first three.
+`setup.sh` checks and, on macOS, installs the first three, including the Python packages.
 
 ## What is included
 
@@ -87,6 +88,8 @@ You do not need to obtain any force-field files yourself. The CHARMM36m protein 
 | chemical | `patch_ZAP_*_template.txt`, `conjugation_sites.dat` | patch templates per site type and the site registry |
 | genetic | `top_all27_prot_na_CBD.inp` | combined CHARMM22/27 topology with the fusion residues the genetic GUI uses |
 | genetic | `TMV_template.pdb`, `fix_{a,b,c}.pdb`, `matrix.txt`, `matrix_TMV.txt` | coat-protein templates and symmetry operators |
+| genetic | `QB_ready.pdb` | the Qβ coat protein (A conformer) that the added protein is aligned to; its C-terminal carbon (residue 132) is the attachment point |
+| genetic | `partial_capsid.xyz`, `TMV_rod.xyz` | the surroundings the placement search checks for collisions: the part of the Qβ capsid within a 175 Å box around the attachment point (written by `tcl/trim_capsid.tcl` from an assembled capsid), and a 49-subunit TMV rod |
 
 Files that are produced during a run — `one.mol2`, `naa.str`, `ntrm.str`, `nad.str`, `ntrm_clean.str`, `par_GUI.prm`, `top_all36_cgenff_CBD.rtf`, the filled `patch_maker_*.py` / `orient_place_drug_*.py` scripts, and every PSF/PDB the pipeline builds — are not tracked. The one input you supply is the drug or label structure as a PDB with all hydrogens; the case studies each provide one.
 

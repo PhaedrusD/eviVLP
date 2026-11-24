@@ -1,10 +1,11 @@
 #!/bin/bash
-# eviVLP one-command setup for the chemical-modification GUI.
+# eviVLP one-command setup: the chemical-modification GUI and the
+# genetic-modification GUI, each in its own run folder.
 #
 #   git clone https://github.com/PhaedrusD/eviVLP.git
 #   cd eviVLP
-#   ./setup.sh            # run folder defaults to ~/eviVLP_run
-#   ./setup.sh ~/my_dir   # or choose one
+#   ./setup.sh            # run folders default to ~/eviVLP_run and ~/eviVLP_run_genetic
+#   ./setup.sh ~/my_dir   # or choose one: ~/my_dir and ~/my_dir_genetic
 #
 # What it does: checks the build prerequisites (installing them with Homebrew
 # on macOS when it can), lays out the flat run folder the GUI needs, builds the
@@ -15,6 +16,8 @@
 # overwritten (sync_repo.py skips a newer destination).
 set -e
 RUN_DIR="${1:-$HOME/eviVLP_run}"
+RUN_DIR="${RUN_DIR%/}"
+GEN_DIR="${RUN_DIR}_genetic"
 REPO="$(cd "$(dirname "$0")" && pwd)"
 OS="$(uname -s)"
 ok()   { printf '  [ok]   %s\n' "$*"; }
@@ -27,7 +30,8 @@ need_brew() {
 
 echo "eviVLP setup"
 echo "  repo:       $REPO"
-echo "  run folder: $RUN_DIR"
+echo "  run folder: $RUN_DIR   (chemical modification)"
+echo "              $GEN_DIR   (genetic modification)"
 echo
 echo "1. Build prerequisites"
 if [ "$OS" = "Darwin" ] && ! xcode-select -p >/dev/null 2>&1; then
@@ -110,7 +114,25 @@ else
 fi
 
 echo
-echo "4. Simulation programs (the GUI looks these up at startup; override with EVIVLP_VMD / EVIVLP_NAMD)"
+echo "4. Genetic-modification GUI (flat layout of genetic_modification/{src,scripts,tcl,data})"
+# Nothing in this step can stop the chemical GUI from being usable, so its
+# failures are warnings.
+if python3 -c "import MDAnalysis" >/dev/null 2>&1; then
+    ok "python package MDAnalysis"
+else
+    echo "  installing MDAnalysis..."
+    python3 -m pip install --user MDAnalysis || python3 -m pip install --user --break-system-packages MDAnalysis \
+        || warn "could not install MDAnalysis; the genetic GUI's 'Process PDB' step needs it (pip install MDAnalysis)"
+fi
+python3 "$REPO/sync_repo.py" --pull --module genetic_modification --gui "$GEN_DIR" | tail -4
+if ( cd "$GEN_DIR" && make -s all ); then
+    ok "genetic GUI, rotate, rotate_TMV built in $GEN_DIR"
+else
+    warn "the genetic build failed - see the compiler output above. The chemical GUI is not affected."
+fi
+
+echo
+echo "5. Simulation programs (the GUIs look these up at startup; override with EVIVLP_VMD / EVIVLP_NAMD)"
 VMD="${EVIVLP_VMD:-$(command -v vmd || ls -d /Applications/VMD*.app/Contents/MacOS/startup.command.csh 2>/dev/null | tail -1)}"
 NAMD="${EVIVLP_NAMD:-$(command -v namd3 || ls "$HOME"/Downloads/NAMD*/namd3 /Applications/NAMD*/namd3 2>/dev/null | tail -1)}"
 [ -n "$VMD"  ] && ok "VMD:  $VMD"   || warn "VMD not found. Install VMD 1.9.4+ into /Applications (https://www.ks.uiuc.edu/Research/vmd/) or export EVIVLP_VMD=/path/to/vmd"
@@ -127,6 +149,9 @@ if [ "$OS" = "Darwin" ]; then
 fi
 
 echo
-echo "Done. Start the GUI with:"
-echo "  cd \"$RUN_DIR\" && ./GUI"
-echo "Test input: $REPO/case_studies/case_study1_TMV_TEMPO/inputs/TEMPO.pdb (override file nitroxide_overrides.prm beside it)."
+echo "Done. Start a GUI from its own run folder:"
+echo "  cd \"$RUN_DIR\" && ./GUI          # chemical modification"
+echo "  cd \"$GEN_DIR\" && ./GUI   # genetic modification"
+echo "Test inputs:"
+echo "  chemical: $REPO/case_studies/case_study1_TMV_TEMPO/inputs/TEMPO.pdb (override file nitroxide_overrides.prm beside it)"
+echo "  genetic:  $REPO/case_studies/case_study2_QB_zdomain/inputs/2SPZ_P8.pdb"

@@ -9,7 +9,22 @@ Reproduces the hybrid VLP system described in Brown, Fiedler, and Finn, *Biochem
 | `2SPZ.pdb` | NMR solution structure of the Z domain (RCSB PDB 2SPZ, model 1 extracted) |
 | `2SPZ_P8.pdb` | Z domain with an N-terminal (G₄S)G₃ spacer; the structure used as the GUI input |
 
-The Qβ coat protein template is not duplicated here; the GUI reads it from `../../genetic_modification/data/fix_a.pdb`, `fix_b.pdb`, and `fix_c.pdb` (the three quasi-equivalent T=3 conformations).
+The Qβ coat protein templates are not duplicated here. `setup.sh` copies them from `genetic_modification/data/` into the genetic run folder: `fix_a.pdb`, `fix_b.pdb`, and `fix_c.pdb` (the three quasi-equivalent T=3 conformations), `QB_ready.pdb` (the chain the Z domain is aligned to), and `partial_capsid.xyz` (the neighbouring capsid the placement search must clear).
+
+## Running it
+
+After `./setup.sh` (see the top-level README):
+
+```
+cd ~/eviVLP_run_genetic && ./GUI
+```
+
+1. **VLP & Protein Selection** tab: choose `QBeta`, click **Select Protein File** and browse to `inputs/2SPZ_P8.pdb` in this folder, then click **Process PDB**. This aligns the Z domain to the coat protein's C-terminus, searches for an orientation that clears the capsid, and writes `P2_nu.pdb`. It takes a few seconds.
+2. **Processing** tab: choose the number of fused coat proteins (6, 12, 20 or All) and click **Run Selected Option**. This writes the 180 coat-protein chains, the fused copies, and the psfgen script `QB_capsid.pgn`.
+3. Click **Display PDB**. VMD builds `capsid.psf` and `capsid.pdb` (the log is `QB_capsid_psfgen.log`) and then opens the capsid with the fused chains highlighted.
+4. Click **Get Files** to collect `capsid.psf` and `capsid.pdb` in a zip archive.
+
+If a step fails, the GUI says which one; the step's own output is in the Terminal window the GUI was started from.
 
 ## Methodology
 

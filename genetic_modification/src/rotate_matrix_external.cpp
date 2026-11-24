@@ -6,6 +6,7 @@
 #include <vector>
 #include <string>
 #include <limits>
+#include <climits>
 #include <memory>
 
 using namespace std;
