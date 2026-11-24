@@ -9,8 +9,9 @@
 #
 # What it does: checks the build prerequisites (installing them with Homebrew
 # on macOS when it can), lays out the flat run folder the GUI needs, builds the
-# GUI and the IC generators there, downloads the CGenFF force field from its
-# official source and builds eviVLP's copies of it, and reports where VMD and
+# GUI and the IC generators there, downloads the CHARMM36m and CGenFF force
+# fields from their official source and builds eviVLP's copies of them (no
+# force-field file is stored in this repository), and reports where VMD and
 # NAMD were found.
 # Re-running it is safe: files you edited in the run folder are never
 # overwritten (sync_repo.py skips a newer destination).
@@ -69,37 +70,53 @@ echo "2. Run folder (flat layout of chemical_modification/{src,scripts,tcl,data}
 python3 "$REPO/sync_repo.py" --pull --module chemical_modification --gui "$RUN_DIR" | tail -4
 
 echo
-echo "2b. CGenFF 4.6 (downloaded from the MacKerell lab; eviVLP does not redistribute it)"
-if [ -f "$RUN_DIR/top_all36_cgenff_CBD_template.rtf" ] && [ -f "$RUN_DIR/par_all36_cgenff.prm" ]; then
-    ok "CGenFF files already built in the run folder"
-else
-    TOPPAR_URL="https://mackerell.umaryland.edu/download.php?filename=CHARMM_ff_params_files/toppar_c36_jul24.tgz"
-    TOPPAR="${EVIVLP_TOPPAR:-}"
-    if [ -z "$TOPPAR" ]; then
-        # use the first saved archive that really holds CGenFF 4.6 (an older
-        # or incomplete download is skipped, not treated as an error)
-        for f in "$RUN_DIR"/toppar_c36_*.tgz "$HOME"/Downloads/toppar_c36_*.tgz \
-                 "$HOME"/Downloads/toppar_c36_*.tar "$HOME"/Downloads/toppar_c36_*.tar.gz; do
-            if [ -f "$f" ] && python3 "$RUN_DIR/build_cgenff_files.py" --check "$f"; then
-                TOPPAR="$f"; break
-            fi
-        done
-    fi
-    if [ -z "$TOPPAR" ]; then
-        TOPPAR="$RUN_DIR/toppar_c36_jul24.tgz"
-        echo "  downloading toppar_c36_jul24.tgz (CHARMM36 + CGenFF force-field files)..."
-        if ! curl -fL --retry 2 -o "$TOPPAR" "$TOPPAR_URL"; then
-            rm -f "$TOPPAR"
-            warn "download failed. Download toppar_c36_jul24.tgz yourself from"
-            warn "  https://mackerell.umaryland.edu/charmm_ff.shtml"
-            warn "save it in ~/Downloads (as the .tgz, or the .tar Safari unpacks it to), then re-run ./setup.sh"
-            exit 1
+echo "2b. CHARMM36m and CGenFF 4.6 (downloaded from the MacKerell lab; eviVLP does not redistribute them)"
+# One official archive supplies everything: the CHARMM36m protein and water/ion
+# files (build_charmm36_files.py) and CGenFF 4.6 (build_cgenff_files.py).
+# An archive is used when it is given with EVIVLP_TOPPAR, sits in the run
+# folder or in ~/Downloads, and otherwise it is downloaded. The files are
+# rebuilt whenever a different archive from the one they were built from is
+# found, so pointing EVIVLP_TOPPAR at a newer release updates them.
+TOPPAR_URL="https://mackerell.umaryland.edu/download.php?filename=CHARMM_ff_params_files/toppar_c36_jul24.tgz"
+TOPPAR="${EVIVLP_TOPPAR:-}"
+if [ -z "$TOPPAR" ]; then
+    # use the first saved archive that really holds both (an older or incomplete
+    # download is skipped, not treated as an error)
+    for f in "$RUN_DIR"/toppar_c36_*.tgz "$HOME"/Downloads/toppar_c36_*.tgz \
+             "$HOME"/Downloads/toppar_c36_*.tar "$HOME"/Downloads/toppar_c36_*.tar.gz; do
+        if [ -f "$f" ] && python3 "$RUN_DIR/build_cgenff_files.py" --check "$f" \
+                       && python3 "$RUN_DIR/build_charmm36_files.py" --check "$f"; then
+            TOPPAR="$f"; break
         fi
+    done
+fi
+FF_FILES="top_all36_prot.rtf par_all36m_prot.prm par_water_ions.inp top_all36_cgenff_CBD_template.rtf par_all36_cgenff.prm"
+FF_COMPLETE=1
+for f in $FF_FILES; do [ -f "$RUN_DIR/$f" ] || FF_COMPLETE=0; done
+if [ -z "$TOPPAR" ] && [ "$FF_COMPLETE" = 0 ]; then
+    TOPPAR="$RUN_DIR/toppar_c36_jul24.tgz"
+    echo "  downloading toppar_c36_jul24.tgz (CHARMM36 + CGenFF force-field files)..."
+    if ! curl -fL --retry 2 -o "$TOPPAR" "$TOPPAR_URL"; then
+        rm -f "$TOPPAR"
+        warn "download failed. Download toppar_c36_jul24.tgz yourself from"
+        warn "  https://mackerell.umaryland.edu/charmm_ff.shtml"
+        warn "save it in ~/Downloads (as the .tgz, or the .tar Safari unpacks it to), then re-run ./setup.sh"
+        exit 1
     fi
-    if python3 "$RUN_DIR/build_cgenff_files.py" "$TOPPAR" "$RUN_DIR"; then
-        ok "CGenFF files built from $(basename "$TOPPAR")"
+fi
+if [ -z "$TOPPAR" ]; then
+    ok "force-field files already in the run folder (built from $(sed -n 1p "$RUN_DIR/charmm36_source.txt" 2>/dev/null | sed 's/.* from //'))"
+elif [ "$FF_COMPLETE" = 1 ] && python3 "$RUN_DIR/build_charmm36_files.py" --built-from "$TOPPAR" "$RUN_DIR"; then
+    ok "force-field files already built from $(basename "$TOPPAR")"
+else
+    # The CGenFF topology template is a file you may edit; keep the previous one.
+    [ -f "$RUN_DIR/top_all36_cgenff_CBD_template.rtf" ] && \
+        cp "$RUN_DIR/top_all36_cgenff_CBD_template.rtf" "$RUN_DIR/top_all36_cgenff_CBD_template.rtf.previous"
+    if python3 "$RUN_DIR/build_charmm36_files.py" "$TOPPAR" "$RUN_DIR" \
+       && python3 "$RUN_DIR/build_cgenff_files.py" "$TOPPAR" "$RUN_DIR"; then
+        ok "CHARMM36m and CGenFF files built from $(basename "$TOPPAR")"
     else
-        warn "could not build the CGenFF files from $TOPPAR (see the message above)."
+        warn "could not build the force-field files from $TOPPAR (see the message above)."
         exit 1
     fi
 fi
@@ -125,10 +142,10 @@ else
         || warn "could not install MDAnalysis; the genetic GUI's 'Process PDB' step needs it (pip install MDAnalysis)"
 fi
 python3 "$REPO/sync_repo.py" --pull --module genetic_modification --gui "$GEN_DIR" | tail -4
-# The genetic GUI builds with CHARMM36m, the same protein and water/ion files the
-# chemical module ships, so they are copied from there rather than duplicated.
-for f in top_all36_prot.rtf par_all36m_prot.prm par_water_ions.inp; do
-    [ -f "$GEN_DIR/$f" ] || cp "$REPO/chemical_modification/data/$f" "$GEN_DIR/$f"
+# The genetic GUI builds with CHARMM36m: the files built from the official
+# archive in step 2b are copied here, so both run folders always use the same ones.
+for f in top_all36_prot.rtf par_all36m_prot.prm par_water_ions.inp charmm36_source.txt; do
+    cp "$RUN_DIR/$f" "$GEN_DIR/$f"
 done
 ok "CHARMM36m protein and water/ion files in $GEN_DIR"
 if ( cd "$GEN_DIR" && make -s all ); then
