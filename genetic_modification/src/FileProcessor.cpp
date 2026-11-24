@@ -134,7 +134,6 @@ void FileProcessor::ProcessQbetaFile(const std::string& pdbFilePath, const std::
     
     // Map selected number to replacement value
     std::string replacementValue;
-    bool isAll = false;
     if (selectedNumber == "6") {
         replacementValue = "10";
     } else if (selectedNumber == "12") {
@@ -143,7 +142,6 @@ void FileProcessor::ProcessQbetaFile(const std::string& pdbFilePath, const std::
         replacementValue = "3";
     } else if (selectedNumber == "All") {
         replacementValue = "1";
-        isAll = true;
     } else {
         std::cerr << "Warning: Invalid number selection" << std::endl;
         return;
@@ -174,26 +172,8 @@ void FileProcessor::ProcessQbetaFile(const std::string& pdbFilePath, const std::
         pos = fileContent.find("**", pos + replacementValue.length());
     }
 
-    // If "All" is selected, uncomment the specified lines
-    if (isAll) {
-        std::istringstream iss(fileContent);
-        std::ostringstream oss;
-        std::string line;
-        int lineNum = 0;
-        
-        while (std::getline(iss, line)) {
-            lineNum++;
-            // Uncomment lines 58-66 and 76-84
-            if ((lineNum >= 58 && lineNum <= 66) || (lineNum >= 76 && lineNum <= 84)) {
-                // Remove leading "# " if present
-                if (line.length() >= 2 && line[0] == '#' && line[1] == ' ') {
-                    line = line.substr(2);
-                }
-            }
-            oss << line << '\n';
-        }
-        fileContent = oss.str();
-    }
+    // "All" needs no further editing: the script itself fuses every chain of
+    // all three conformers when the interval is 1.
 
     std::ofstream outFile("Qbeta_pgn_writer.py");
     if (!outFile) {

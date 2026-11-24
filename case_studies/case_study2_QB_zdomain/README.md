@@ -26,6 +26,12 @@ cd ~/eviVLP_run_genetic && ./GUI
 
 If a step fails, the GUI says which one; the step's own output is in the Terminal window the GUI was started from.
 
+### What the built structure contains
+
+Every coat protein has the standard charged N-terminus, and every chain end that is not fused has the standard charged C-terminus. A coat protein that carries the Z domain has no free C-terminus: its last residue (Tyr132) is joined to the first residue of the added protein by an ordinary peptide bond.
+
+The added protein is positioned 6 Å from the coat protein's C-terminal carbon before the two are joined, so that the placement search starts clear of the surface. The new peptide bond is therefore about 6 Å long in `capsid.pdb`. Minimize the structure before running dynamics.
+
 ## Methodology
 
 1. Obtain the Z domain starting structure from RCSB PDB entry **2SPZ**. 2SPZ contains 10 NMR conformers; extract model 1 (or the lowest-energy model) before further work.

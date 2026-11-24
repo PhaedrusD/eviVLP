@@ -1,3 +1,20 @@
+# Writes QB_capsid.pgn, the psfgen script that builds the Qbeta capsid with the
+# added protein fused to the C-terminus of selected coat proteins.
+#
+# The two values below are placeholders. The GUI fills them in before it runs
+# this script (FileProcessor::ProcessQbetaFile) and restores the template
+# afterwards, so this file is not valid Python until they are filled in.
+#
+#   FUSE_EVERY   every Nth A-conformer chain carries the added protein:
+#                10 gives 6 copies, 5 gives 12, 3 gives 20. A value of 1
+#                means "All": every chain of all three conformers (180).
+#   FIRST_RESID  residue number of the added protein's first residue.
+FUSE_EVERY = **
+FIRST_RESID = "r*s"
+
+FUSE_ALL = (FUSE_EVERY == 1)
+LAST_COAT_RESID = 132        # C-terminal residue of the Qbeta coat protein
+
 # Define the initial lines to write to the file
 lines = [
     "# vmd -dispdev text -e QB_capsid.pgn",
@@ -15,7 +32,7 @@ with open(file_path, 'w') as f:
     f.write('\n')
 
 def number_to_letters(n):
-    """Convert a number to a letter combination (e.g., 0 -> AA, 1 -> AB, ..., 25 -> AZ, 26 -> BA, etc.)."""
+    """Convert a number to a letter combination (e.g., 0 -> A, 25 -> Z, 26 -> AA, 27 -> AB, etc.)."""
     result = []
     while n >= 0:
         remainder = n % 26
@@ -25,64 +42,49 @@ def number_to_letters(n):
             break
     return ''.join(reversed(result))
 
+def coat_chain(seg, pdb, fused):
+    """psfgen lines for one coat protein chain.
+
+    Every coat protein keeps the topology's default N-terminus (NTER, -NH3+).
+    A chain that is not fused also keeps the default C-terminus (CTER, -COO-).
+    A fused chain has no free C-terminus: its last residue stays a plain
+    residue (last NONE) and the CLNK patch joins its carbonyl carbon to the
+    added protein's nitrogen, giving an ordinary peptide bond.
+    """
+    ends = '; last NONE' if fused else ''
+    return [f'segment {seg} {{pdb {pdb}{ends}}}',
+            f'coordpdb {pdb} {seg}']
+
+def added_protein(seg, pdb, coat_seg):
+    """psfgen lines for one copy of the added protein and its peptide link.
+
+    Its first residue is a plain residue (first NONE): that nitrogen becomes
+    the amide nitrogen of the new peptide bond. Its own C-terminus is free and
+    keeps the default CTER.
+    """
+    return [f'segment {seg} {{pdb {pdb}; first NONE}}',
+            f'coordpdb {pdb} {seg}',
+            f'patch CLNK  {coat_seg}:{LAST_COAT_RESID} {seg}:{FIRST_RESID}']
+
 # Generate segments and coordinates for the fit_puzzle
 fit_puzzle = []
 
+# Segment names: A-conformer chains are numbers 0-59, B 60-119, C 120-179;
+# the added proteins fused to them are 240-299, 300-359 and 360-419.
+# tcl/load_capsid.tcl highlights the added proteins by these names.
+conformers = [('QB_A', 0, 240, lambda i: i % FUSE_EVERY == 0),
+              ('QB_B', 60, 300, lambda i: FUSE_ALL),
+              ('QB_C', 120, 360, lambda i: FUSE_ALL)]
 
-
-for i in range(0, 60):
-    letters = number_to_letters(i)
-    seg = f'segment {letters} {{pdb QB_A_com{i}.pdb; first NONE}}'
-    coord = f'coordpdb QB_A_com{i}.pdb {letters}'
-    fit_puzzle.append(seg)
-    fit_puzzle.append(coord)
-
-for i in range(0, 60):
-    if i % ** == 0:
-        letters2 = number_to_letters(i+240)
-        letters = number_to_letters(i)
-        seg = f'segment {letters2} {{pdb patch_com{i}.pdb; first NONE}}'
-        coord = f'coordpdb patch_com{i}.pdb {letters2}'
-        addline = f'patch CLNK  {letters}:132 {letters2}:r*s'
-        fit_puzzle.append(seg)
-        fit_puzzle.append(coord)
-        fit_puzzle.append(addline)
-
-for i in range(0, 60):
-    letters3 = number_to_letters(i+60)
-    seg = f'segment {letters3} {{pdb QB_B_com{i}.pdb; first NONE}}'
-    coord = f'coordpdb QB_B_com{i}.pdb {letters3}'
-    fit_puzzle.append(seg)
-    fit_puzzle.append(coord)
-
-# for i in range(0, 60):
-#     letters4 = number_to_letters(i+300)
-#     letters2 = number_to_letters(i+60)
-#     seg = f'segment {letters4} {{pdb patch_com{i}.pdb; first NONE}}'
-#     coord = f'coordpdb patch_com{i}.pdb {letters4}'
-#     addline = f'patch CLNK  {letters2}:132 {letters4}:r*s'
-#     fit_puzzle.append(seg)
-#     fit_puzzle.append(coord)
-#     fit_puzzle.append(addline)
-
-
-for i in range(0, 60):
-    letters5 = number_to_letters(i+120)
-    seg = f'segment {letters5} {{pdb QB_C_com{i}.pdb; first NONE}}'
-    coord = f'coordpdb QB_C_com{i}.pdb {letters5}'
-    fit_puzzle.append(seg)
-    fit_puzzle.append(coord)
-
-# for i in range(0, 60):
-#     letters6 = number_to_letters(i+360)
-#     letters3 = number_to_letters(i+120)
-#     seg = f'segment {letters6} {{pdb patch_com{i}.pdb; first NONE}}'
-#     coord = f'coordpdb patch_com{i}.pdb {letters6}'
-#     addline = f'patch CLNK  {letters3}:132 {letters6}:r*s'
-#     fit_puzzle.append(seg)
-#     fit_puzzle.append(coord)
-#     fit_puzzle.append(addline)
-
+for prefix, coat_offset, added_offset, is_fused in conformers:
+    for i in range(0, 60):
+        fit_puzzle += coat_chain(number_to_letters(i + coat_offset),
+                                 f'{prefix}_com{i}.pdb', is_fused(i))
+    for i in range(0, 60):
+        if is_fused(i):
+            fit_puzzle += added_protein(number_to_letters(i + added_offset),
+                                        f'patch_com{i}.pdb',
+                                        number_to_letters(i + coat_offset))
 
 # Write the fit_puzzle data to the file
 with open(file_path, 'a') as f:
@@ -102,9 +104,3 @@ lines = [
 with open(file_path, 'a') as f:
     for line in lines:
         f.write(line + '\n')
-
-
-#    "package require solvate",
-#    "solvate lip_QB_sec.psf lip_QB_sec.pdb -t 10 -o QB_capsid_water",
-#    "package require autoionize",
-#    "autoionize -psf QB_capsid_water.psf -pdb QB_capsid_water.pdb -sc 0.2 -o QB_capsid_ion",

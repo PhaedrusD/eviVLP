@@ -24,16 +24,25 @@ def generate_vmd_script():
         'topology top_all27_prot_na_CBD.inp',
         'pdbalias residue HIS HSE',
         'pdbalias atom ILE CD1 CD',
+        # TMV_template.pdb names the C-terminal oxygens of Thr158 OT1/OT2.
+        # In a fused chain that residue is a plain residue with one oxygen, O,
+        # so read OT1's coordinates as O (OT2 is dropped).
+        'pdbalias atom THR OT1 O',
         ''
     ])
     
-    # Segments and coordinates for main TMV units
+    # Coat proteins. Every one carries the added protein, so none has a free
+    # C-terminus: the last residue stays a plain residue (last NONE) and the
+    # CLNK patch below joins its carbonyl carbon to the added protein's
+    # nitrogen. The N-terminus keeps the topology default (NTER, -NH3+).
     for i in range(0, 49):
         letters = number_to_letters(i)
-        script_content.append(f'segment {letters} {{pdb TMV{i}.pdb; first NONE}}')
+        script_content.append(f'segment {letters} {{pdb TMV{i}.pdb; last NONE}}')
         script_content.append(f'coordpdb TMV{i}.pdb {letters}')
     
-    # Patches (every 5th unit)
+    # The added protein, one copy per coat protein. Its first residue is a
+    # plain residue (first NONE): that nitrogen becomes the amide nitrogen of
+    # the new peptide bond. Its own C-terminus keeps the default CTER.
     for i in range(0, 49):
         letters2 = number_to_letters(i+49)
         letters = number_to_letters(i)
