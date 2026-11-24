@@ -113,6 +113,12 @@ In active development as part of a PhD dissertation. A manuscript describing the
 PhD Candidate, Nielsen Lab  
 Department of Chemistry, University of Texas at Dallas
 
+## License
+
+The eviVLP source code, scripts and documentation are released under the [MIT License](LICENSE), copyright The University of Texas at Dallas.
+
+The MIT License does not cover the CHARMM force-field files. `top_all36_prot.rtf`, `par_all36m_prot.prm` and `par_water_ions.inp` in `chemical_modification/data/` are the work of the MacKerell laboratory and remain subject to their developers' terms (see "What is included"). CGenFF is not part of this repository. The protein structures in the case studies and templates come from the RCSB Protein Data Bank.
+
 ## Citation
 
 Paper forthcoming

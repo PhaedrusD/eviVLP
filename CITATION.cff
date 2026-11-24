@@ -1,0 +1,16 @@
+cff-version: 1.2.0
+message: "If you use eviVLP, please cite it using the metadata below (the JCIM article, once published) and cite CHARMM36m and CGenFF as described in the README."
+title: "EVI: A GUI Tool to Facilitate Customized Modifications of Virus-Like Particles for Visualization and Molecular Modeling"
+type: software
+authors:
+  - family-names: Darwin
+    given-names: Cary
+    affiliation: "Department of Chemistry, University of Texas at Dallas"
+repository-code: "https://github.com/PhaedrusD/eviVLP"
+license: MIT
+keywords:
+  - virus-like particles
+  - molecular dynamics
+  - CHARMM
+  - NAMD
+  - VMD
