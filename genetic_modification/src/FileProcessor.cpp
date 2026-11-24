@@ -140,7 +140,7 @@ void FileProcessor::ProcessQbetaFile(const std::string& pdbFilePath, const std::
         replacementValue = "5";
     } else if (selectedNumber == "20") {
         replacementValue = "3";
-    } else if (selectedNumber == "All") {
+    } else if (selectedNumber == "All (60)") {
         replacementValue = "1";
     } else {
         std::cerr << "Warning: Invalid number selection" << std::endl;
@@ -171,9 +171,6 @@ void FileProcessor::ProcessQbetaFile(const std::string& pdbFilePath, const std::
         fileContent.replace(pos, 2, replacementValue);
         pos = fileContent.find("**", pos + replacementValue.length());
     }
-
-    // "All" needs no further editing: the script itself fuses every chain of
-    // all three conformers when the interval is 1.
 
     std::ofstream outFile("Qbeta_pgn_writer.py");
     if (!outFile) {

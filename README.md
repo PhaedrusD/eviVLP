@@ -13,7 +13,7 @@ Accurately modeling such modified VLPs at atomic resolution is non-trivial. It r
 The repository contains two project workflows, each built around a wxWidgets GUI:
 
 - **`chemical_modification/`** — attach small drug-like molecules or imaging agents to specific coat-protein residues (Lys, Cys, Tyr, N-terminus). Automates novel amino acid construction, topology and parameter file generation, and cross–force field parameter handling, with hooks to CGenFF, VMD/psfgen, and NAMD.
-- **`genetic_modification/`** — fuse additional protein sequences onto coat proteins and assemble full VLP capsids (Qβ, TMV) with the modified subunit replicated across all symmetry-related copies.
+- **`genetic_modification/`** — fuse an additional protein onto the C-terminus of coat proteins on the exterior of the Qβ capsid (6, 12, 20 or all 60 A-conformer subunits) or the TMV rod (all 49 subunits), join it with an ordinary peptide bond, and minimize the junction (CHARMM36m, NAMD), then optionally solvate and minimize the whole system.
 
 ## Repository structure
 
@@ -86,14 +86,14 @@ You do not need to obtain any force-field files yourself. The CHARMM36m protein 
 | chemical | `matrix.txt`, `matrix_TMV.txt` | BIOMT symmetry operators (60 for the Qβ capsid, 49 for the TMV rod) |
 | chemical | `lys.pdb`, `cys.pdb`, `tyr.pdb`, `BBS_QB.pdb`, `BBS_TMV.pdb` | reference residue models (`RESI LYE`, `CYE`, `TYE`, `BBQ`, `BBT`) that the drug is oriented against and the patch is built on |
 | chemical | `patch_ZAP_*_template.txt`, `conjugation_sites.dat` | patch templates per site type and the site registry |
-| genetic | `top_all27_prot_na_CBD.inp` | combined CHARMM22/27 topology with the fusion residues the genetic GUI uses |
+| genetic | `top_all36_prot.rtf`, `par_all36m_prot.prm`, `par_water_ions.inp` | the same CHARMM36m and water/ion files as the chemical module; `setup.sh` copies them from `chemical_modification/data/` into the genetic run folder |
 | genetic | `TMV_template.pdb`, `fix_{a,b,c}.pdb`, `matrix.txt`, `matrix_TMV.txt` | coat-protein templates and symmetry operators |
 | genetic | `QB_ready.pdb` | the Qβ coat protein (A conformer) that the added protein is aligned to; its C-terminal carbon (residue 132) is the attachment point |
 | genetic | `partial_capsid.xyz`, `TMV_rod.xyz` | the surroundings the placement search checks for collisions: the part of the Qβ capsid within a 175 Å box around the attachment point (written by `tcl/trim_capsid.tcl` from an assembled capsid), and a 49-subunit TMV rod |
 
 Files that are produced during a run — `one.mol2`, `naa.str`, `ntrm.str`, `nad.str`, `ntrm_clean.str`, `par_GUI.prm`, `top_all36_cgenff_CBD.rtf`, the filled `patch_maker_*.py` / `orient_place_drug_*.py` scripts, and every PSF/PDB the pipeline builds — are not tracked. The one input you supply is the drug or label structure as a PDB with all hydrogens; the case studies each provide one.
 
-The CHARMM36m and CHARMM22/27 files in the repository are the work of the MacKerell laboratory (charmm.org) and are included unmodified apart from the additions noted above; they remain subject to their developers' terms, and their original headers are kept. CGenFF (cgenff.com) is obtained from its official source at install time and is not part of this repository. Please cite CHARMM36m (Huang et al., *Nat. Methods* 2017, 14, 71–73) and CGenFF (Vanommeslaeghe et al., *J. Comput. Chem.* 2010, 31, 671–690) in work that uses eviVLP. CGenFF parameters for new molecules come from the CGenFF web service under its own terms of use; commercial users need their own CGenFF access from SilcsBio.
+The CHARMM36m files in the repository are the work of the MacKerell laboratory (charmm.org) and are included unmodified apart from the additions noted above; they remain subject to their developers' terms, and their original headers are kept. CGenFF (cgenff.com) is obtained from its official source at install time and is not part of this repository. Please cite CHARMM36m (Huang et al., *Nat. Methods* 2017, 14, 71–73) and CGenFF (Vanommeslaeghe et al., *J. Comput. Chem.* 2010, 31, 671–690) in work that uses eviVLP. CGenFF parameters for new molecules come from the CGenFF web service under its own terms of use; commercial users need their own CGenFF access from SilcsBio.
 
 ## CGenFF parameterization
 

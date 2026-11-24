@@ -1,94 +1,48 @@
-#!/usr/bin/env vmd -e
-# vmd -e load_capsid.tcl
+# Show the built Qbeta capsid in VMD, with the added proteins highlighted.
+#
+#   vmd -e load_capsid.tcl                        shows capsid.pdb
+#   vmd -e load_capsid.tcl -args capsid_min.pdb   shows another coordinate file
+#
+# The GUI runs this after 'Display PDB' and after 'Minimize Fusion'.
 
-# Step 1: Run the PGN script to generate PSF/PDB
-puts "Running QB_capsid.pgn to generate capsid.psf and capsid.pdb..."
+set coords capsid.pdb
+if {[info exists argv] && [llength $argv] > 0} { set coords [lindex $argv 0] }
 
-# Step 2: Load the generated PSF/PDB
 mol new capsid.psf
-mol addfile capsid.pdb
-
-# Step 3: Delete default representation
+mol addfile $coords waitfor all
 mol delrep 0 top
 
-# Step 4: Add representation for chains I, J, K (CPK, ColorID 7 = red)
-mol representation NewCartoon
-mol color ColorID 7
-mol selection "segname IG "
-mol material Glossy
-mol addrep top
+# Segment names are letters counted like spreadsheet columns
+# (0 -> A, 25 -> Z, 26 -> AA, ...), as in Qbeta_pgn_writer_template.py.
+proc number_to_letters {n} {
+    set s ""
+    while {$n >= 0} {
+        set s "[format %c [expr {65 + $n % 26}]]$s"
+        set n [expr {$n / 26 - 1}]
+    }
+    return $s
+}
 
-mol representation NewCartoon
-mol color ColorID 7
-mol selection "segname IL "
-mol material Glossy
-mol addrep top
+# The added proteins are segments 240-299 (IG ... KN); only those fused in
+# this build exist. One cartoon representation covers all of them.
+set added {}
+for {set i 240} {$i < 300} {incr i} { lappend added [number_to_letters $i] }
+set sel [atomselect top "segname $added"]
+set found [lsort -unique [$sel get segname]]
+$sel delete
+if {[llength $found] > 0} {
+    mol representation NewCartoon
+    mol color ColorID 7
+    mol selection "segname $found"
+    mol material Glossy
+    mol addrep top
+}
 
-mol representation NewCartoon
-mol color ColorID 7
-mol selection "segname IQ "
-mol material Glossy
-mol addrep top
-
-mol representation NewCartoon
-mol color ColorID 7
-mol selection "segname IV "
-mol material Glossy
-mol addrep top
-
-mol representation NewCartoon
-mol color ColorID 7
-mol selection "segname JA "
-mol material Glossy
-mol addrep top
-
-mol representation NewCartoon
-mol color ColorID 7
-mol selection "segname JF "
-mol material Glossy
-mol addrep top
-
-mol representation NewCartoon
-mol color ColorID 7
-mol selection "segname JK "
-mol material Glossy
-mol addrep top
-
-mol representation NewCartoon
-mol color ColorID 7
-mol selection "segname JP "
-mol material Glossy
-mol addrep top
-
-mol representation NewCartoon
-mol color ColorID 7
-mol selection "segname JU "
-mol material Glossy
-mol addrep top
-
-mol representation NewCartoon
-mol color ColorID 7
-mol selection "segname JZ "
-mol material Glossy
-mol addrep top
-
-mol representation NewCartoon
-mol color ColorID 7
-mol selection "segname KE "
-mol material Glossy
-mol addrep top
-
-mol representation NewCartoon
-mol color ColorID 7
-mol selection "segname KJ "
-mol material Glossy
-mol addrep top
-
-# Step 5: Add representation for patch segments (CPK, ColorID 7 = blue)
-mol representation LINES
-mol color name
+# Everything, as lines coloured by atom.
+mol representation Lines
+mol color Name
 mol selection "all"
 mol material Transparent
 mol addrep top
 
-puts "Visualization setup complete!"
+puts "Showing $coords: [llength $found] added protein(s) highlighted."

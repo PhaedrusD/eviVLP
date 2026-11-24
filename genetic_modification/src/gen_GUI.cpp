@@ -5,9 +5,12 @@
 #include <wx/filefn.h>
 #include <wx/utils.h>
 #include <wx/log.h>
+#include <wx/thread.h>
 #include "FileProcessor.h" // Include your custom file processing class
 #include <cstdlib> // for system()
 #include <string>
+#include <fstream>
+#include <sstream>
 
 // ---------------------------------------------------------------------------
 // Locating VMD. Same order as the chemical-modification GUI: the EVIVLP_VMD
@@ -51,6 +54,58 @@ static wxString FindVmd()
     return p;   // empty when VMD was not found
 }
 
+// Locating NAMD, in the same spirit: the EVIVLP_NAMD environment variable,
+// then the PATH, then the folders NAMD is usually unpacked into.
+static wxString FindNamd()
+{
+    wxString env;
+    if (wxGetEnv("EVIVLP_NAMD", &env) && wxFileExists(env)) return env;
+    wxPathList pl;
+    pl.AddEnvList("PATH");
+    wxString p = pl.FindAbsoluteValidPath("namd3");
+    if (p.IsEmpty()) p = pl.FindAbsoluteValidPath("namd2");
+    if (!p.IsEmpty()) return p;
+    const wxString home = wxGetHomeDir();
+    const wxString places[] = { home + "/Downloads/NAMD*", home + "/Applications/NAMD*",
+                                "/Applications/NAMD*", "/opt/NAMD*", "/usr/local/NAMD*" };
+    for (size_t i = 0; i < sizeof(places) / sizeof(places[0]); i++) {
+        p = FirstMatch(places[i], "/namd3");
+        if (!p.IsEmpty()) return p;
+    }
+    return "";  // empty when NAMD was not found
+}
+
+// Write `out` from `templ`, with every {{STEM}} replaced by the structure's
+// base name ("capsid" for Qbeta, "rod" for TMV).
+// Number of residues in a PDB file (chain + residue number + insertion code).
+static int CountResidues(const wxString& pdb)
+{
+    std::ifstream in(pdb.ToStdString());
+    std::string line, last;
+    int n = 0;
+    while (std::getline(in, line)) {
+        if (line.compare(0, 4, "ATOM") != 0 && line.compare(0, 6, "HETATM") != 0) continue;
+        if (line.size() < 27) continue;
+        const std::string key = line.substr(21, 6);
+        if (key != last) { n++; last = key; }
+    }
+    return n;
+}
+
+static bool RenderTemplate(const wxString& templ, const wxString& out, const wxString& stem)
+{
+    std::ifstream in(templ.ToStdString());
+    if (!in) return false;
+    std::ostringstream buf;
+    buf << in.rdbuf();
+    wxString text(buf.str());
+    text.Replace("{{STEM}}", stem);
+    std::ofstream o(out.ToStdString());
+    if (!o) return false;
+    o << text.ToStdString();
+    return o.good();
+}
+
 class MyApp : public wxApp {
 public:
     virtual bool OnInit();
@@ -62,6 +117,7 @@ private:
     wxString selectedVLP;
     wxString selectedNumber;
     wxString vmdCmd;        // resolved at startup, see FindVmd()
+    wxString namdCmd;       // resolved at startup, see FindNamd()
     wxNotebook* notebook;
 
     // Panel 1 controls
@@ -72,6 +128,8 @@ private:
     wxComboBox* selectNumberCombo;
     wxButton* selectNumberBtn;
     wxButton* displayPDBBtn;
+    wxButton* minimizeBtn;
+    wxButton* solvateBtn;
     wxButton* displayZIPBtn;
 
     void OnSelectVLP(wxCommandEvent& event);
@@ -79,10 +137,19 @@ private:
     void OnProcessPDB(wxCommandEvent& event);
     void OnSelectNumber(wxCommandEvent& event);
     void OnDisplayPDB(wxCommandEvent& event);
+    void OnMinimizeFusion(wxCommandEvent& event);
+    void OnSolvateMinimize(wxCommandEvent& event);
     void OnZipFiles(wxCommandEvent& event);
 
     bool RunStep(const wxString& command, const wxString& what);
     bool HaveFiles(const wxArrayString& files, const wxString& hint);
+    bool HaveVmd();
+    bool HaveNamd();
+    wxString Stem() const;          // "capsid" (Qbeta) or "rod" (TMV)
+    wxString PgnFile() const;       // the psfgen script 'Run Selected Option' writes
+    wxString NamdWithCores() const;
+    void RemoveDerived(bool alsoBuilt);
+    bool LaunchViewer(const wxString& coordinates);
 
 public:
     MyFrame(const wxString& title);
@@ -97,9 +164,10 @@ bool MyApp::OnInit() {
 }
 
 MyFrame::MyFrame(const wxString& title)
-    : wxFrame(NULL, wxID_ANY, title, wxDefaultPosition, wxSize(400, 400)) {
+    : wxFrame(NULL, wxID_ANY, title, wxDefaultPosition, wxSize(400, 440)) {
 
     vmdCmd = FindVmd();
+    namdCmd = FindNamd();
 
     // Create notebook for panels
     notebook = new wxNotebook(this, wxID_ANY);
@@ -134,7 +202,7 @@ MyFrame::MyFrame(const wxString& title)
     numChoices.Add("6");
     numChoices.Add("12");
     numChoices.Add("20");
-    numChoices.Add("All");
+    numChoices.Add("All (60)");   // short added chains only, see OnSelectNumber
     selectNumberCombo = new wxComboBox(panel2, wxID_ANY, "Select Number",
                                        wxPoint(50, 50), wxSize(200, 30),
                                        numChoices, wxCB_READONLY);
@@ -145,9 +213,17 @@ MyFrame::MyFrame(const wxString& title)
     displayPDBBtn = new wxButton(panel2, wxID_ANY, "Display PDB",
                                  wxPoint(50, 130), wxSize(200, 30));
 
-        // Process PDB button
+    // Close the new peptide bonds with the capsid held in place (NAMD, no water)
+    minimizeBtn = new wxButton(panel2, wxID_ANY, "Minimize Fusion",
+                               wxPoint(50, 170), wxSize(200, 30));
+
+    // Water box, ions, then minimization of the whole solvated system
+    solvateBtn = new wxButton(panel2, wxID_ANY, "Solvate and Minimize",
+                              wxPoint(50, 210), wxSize(200, 30));
+
+    // Collect the result files into one zip archive
     displayZIPBtn = new wxButton(panel2, wxID_ANY, "Get Files",
-                                 wxPoint(50, 170), wxSize(200, 30));
+                                 wxPoint(50, 250), wxSize(200, 30));
 
     // Add panel to notebook
     notebook->AddPage(panel2, "Processing");
@@ -158,6 +234,8 @@ MyFrame::MyFrame(const wxString& title)
     processPDBBtn->Bind(wxEVT_BUTTON, &MyFrame::OnProcessPDB, this);
     selectNumberBtn->Bind(wxEVT_BUTTON, &MyFrame::OnSelectNumber, this);
     displayPDBBtn->Bind(wxEVT_BUTTON, &MyFrame::OnDisplayPDB, this);
+    minimizeBtn->Bind(wxEVT_BUTTON, &MyFrame::OnMinimizeFusion, this);
+    solvateBtn->Bind(wxEVT_BUTTON, &MyFrame::OnSolvateMinimize, this);
     displayZIPBtn->Bind(wxEVT_BUTTON, &MyFrame::OnZipFiles, this);
 }
 
@@ -185,6 +263,65 @@ bool MyFrame::HaveFiles(const wxArrayString& files, const wxString& hint) {
     wxMessageBox("Missing from the run folder:\n" + missing + "\n" + hint,
                  "Missing files", wxOK | wxICON_ERROR);
     return false;
+}
+
+bool MyFrame::HaveVmd() {
+    if (!vmdCmd.IsEmpty() && wxFileExists(vmdCmd)) return true;
+    wxMessageBox("VMD was not found.\n\nInstall VMD 1.9.4 or later in /Applications "
+                 "(https://www.ks.uiuc.edu/Research/vmd/), or set the EVIVLP_VMD environment "
+                 "variable to the vmd program, then restart this GUI.",
+                 "VMD not found", wxOK | wxICON_ERROR);
+    return false;
+}
+
+bool MyFrame::HaveNamd() {
+    if (!namdCmd.IsEmpty() && wxFileExists(namdCmd)) return true;
+    wxMessageBox("NAMD was not found.\n\nUnpack NAMD 3 into ~/Downloads or /Applications "
+                 "(https://www.ks.uiuc.edu/Research/namd/), or set the EVIVLP_NAMD environment "
+                 "variable to the namd3 program, then restart this GUI.",
+                 "NAMD not found", wxOK | wxICON_ERROR);
+    return false;
+}
+
+wxString MyFrame::Stem() const    { return selectedVLP == "QBeta" ? "capsid" : "rod"; }
+wxString MyFrame::PgnFile() const { return selectedVLP == "QBeta" ? "QB_capsid.pgn" : "TMV_capsid.pgn"; }
+
+// NAMD on every processor core of this computer.
+wxString MyFrame::NamdWithCores() const {
+    int cores = wxThread::GetCPUCount();
+    if (cores < 1) cores = 1;
+    return ShellQuote(namdCmd) + wxString::Format(" +p%d", cores);
+}
+
+// Results of the later steps describe the structure they were made from, so
+// they are removed whenever that structure is rebuilt. alsoBuilt removes the
+// built structure itself as well.
+void MyFrame::RemoveDerived(bool alsoBuilt) {
+    const wxString stem = Stem();
+    wxArrayString names;
+    if (alsoBuilt) { names.Add(stem + ".psf"); names.Add(stem + ".pdb"); }
+    const char* later[] = { "_fix.pdb", "_min.coor", "_min.pdb", "_min.vel", "_min.xsc", "_min.log",
+                            "_fusion_report.txt",
+                            "_water.psf", "_water.pdb", "_water.log", "_wb.psf", "_wb.pdb", "_wb.log",
+                            "_wb_cell.namd", "_wb_min.coor", "_wb_min.vel", "_wb_min.xsc",
+                            "_wb_min.dcd", "_wb_min.xst", "_wb_min.log" };
+    for (size_t i = 0; i < sizeof(later) / sizeof(later[0]); i++) names.Add(stem + later[i]);
+    for (size_t i = 0; i < names.GetCount(); i++) {
+        if (wxFileExists(names[i])) wxRemoveFile(names[i]);
+    }
+}
+
+// Open a structure in VMD without waiting, so the GUI stays usable while the
+// VMD window is open. `coordinates` is the PDB to show on top of <stem>.psf.
+bool MyFrame::LaunchViewer(const wxString& coordinates) {
+    const wxString tcl = (selectedVLP == "QBeta") ? "load_capsid.tcl" : "load_rod.tcl";
+    const std::string view = (ShellQuote(vmdCmd) + " -e " + tcl + " -args " + coordinates).ToStdString();
+    const char* argv[] = { "/bin/sh", "-c", view.c_str(), nullptr };
+    if (wxExecute(argv, wxEXEC_ASYNC) <= 0) {
+        wxMessageBox("Error: Failed to start VMD for the visualization.");
+        return false;
+    }
+    return true;
 }
 
 void MyFrame::OnSelectVLP(wxCommandEvent& event) {
@@ -299,6 +436,24 @@ void MyFrame::OnSelectNumber(wxCommandEvent& event) {
         return;
     }
 
+    // "All (60)" places a copy on every A-conformer subunit. The placement
+    // search checks each copy against the capsid only, not against the other
+    // copies, and neighbouring copies of a longer chain overlap. Offer it for
+    // chains shorter than MAX_RESIDUES_FOR_ALL residues; warn otherwise.
+    const int MAX_RESIDUES_FOR_ALL = 50;
+    if (qbeta && selectedNumber.StartsWith("All")) {
+        const int nres = CountResidues(selectedPDB);
+        if (nres >= MAX_RESIDUES_FOR_ALL) {
+            wxString msg = wxString::Format(
+                "'All (60)' is meant for peptides shorter than %d residues; this one has %d.\n\n"
+                "Neighbouring copies will overlap, because the placement search does not check "
+                "the copies against each other. 'Minimize Fusion' may not separate them.\n\n"
+                "Continue anyway?", MAX_RESIDUES_FOR_ALL, nres);
+            if (wxMessageBox(msg, "Too long for All (60)", wxYES_NO | wxNO_DEFAULT | wxICON_WARNING) != wxYES)
+                return;
+        }
+    }
+
     wxArrayString needed;
     if (qbeta) {
         needed.Add("fix_a.pdb");
@@ -313,6 +468,9 @@ void MyFrame::OnSelectNumber(wxCommandEvent& event) {
     }
     if (!HaveFiles(needed, "Run ./setup.sh from the eviVLP repository to lay out the run folder."))
         return;
+
+    // A new psfgen script makes every structure built from the old one stale.
+    RemoveDerived(true);
 
     // Create Capsid
     FileProcessor processor;
@@ -352,50 +510,194 @@ void MyFrame::OnDisplayPDB(wxCommandEvent& event) {
         return;
     }
 
-    wxString pgnFile, tclFile, psfFile;
-
-    if (selectedVLP == "QBeta") {
-        pgnFile = "QB_capsid.pgn";
-        tclFile = "load_capsid.tcl";
-        psfFile = "capsid.psf";
-    } else if (selectedVLP == "TMV") {
-        pgnFile = "TMV_capsid.pgn";
-        tclFile = "load_rod.tcl";
-        psfFile = "rod.psf";
-    }
+    const wxString pgnFile = PgnFile();
+    const wxString stem = Stem();
+    const wxString psfFile = stem + ".psf";
 
     if (!wxFileExists(pgnFile)) {
         wxMessageBox("Run 'Run Selected Option' first: " + pgnFile + " has not been written.");
         return;
     }
-    if (vmdCmd.IsEmpty() || !wxFileExists(vmdCmd)) {
-        wxMessageBox("VMD was not found.\n\nInstall VMD 1.9.4 or later in /Applications "
-                     "(https://www.ks.uiuc.edu/Research/vmd/), or set the EVIVLP_VMD environment "
-                     "variable to the vmd program, then restart this GUI.",
-                     "VMD not found", wxOK | wxICON_ERROR);
+    wxArrayString needed;
+    needed.Add("top_all36_prot.rtf");
+    if (!HaveFiles(needed, "Run ./setup.sh from the eviVLP repository; it copies the CHARMM36m files into the run folder."))
         return;
-    }
+    if (!HaveVmd()) return;
 
     // First command: build the structure with psfgen. The log is kept, because
     // psfgen reports problems there rather than through its exit code.
     const wxString logFile = pgnFile.BeforeLast('.') + "_psfgen.log";
-    if (wxFileExists(psfFile)) wxRemoveFile(psfFile);
+    RemoveDerived(true);
     wxString cmd1 = ShellQuote(vmdCmd) + " -dispdev text -e " + pgnFile + " > " + logFile + " 2>&1";
     if (!RunStep(cmd1, "Building the structure with psfgen (" + pgnFile + ")")) return;
-    if (!wxFileExists(psfFile)) {
+    if (!wxFileExists(psfFile) || !wxFileExists(stem + ".pdb")) {
         wxMessageBox("psfgen did not write " + psfFile + ". See " + logFile + " in the run folder.",
                      "Step failed", wxOK | wxICON_ERROR);
         return;
     }
 
-    // Second command: open the result in VMD. Started without waiting, so the
-    // GUI stays usable while the VMD window is open.
-    const std::string view = (ShellQuote(vmdCmd) + " -e " + tclFile).ToStdString();
-    const char* argv[] = { "/bin/sh", "-c", view.c_str(), nullptr };
-    if (wxExecute(argv, wxEXEC_ASYNC) <= 0) {
-        wxMessageBox("Error: Failed to start VMD for the visualization.");
+    // Second command: open the result in VMD.
+    LaunchViewer(stem + ".pdb");
+}
+
+// "Minimize Fusion". The added protein is placed 6 A away from the coat
+// protein's C-terminus, so each new peptide bond starts about 6 A long. This
+// step closes those bonds: NAMD minimizes the added proteins, the last three
+// residues of the coat proteins that carry them, and the atoms psfgen guessed,
+// with every other atom fixed where the assembled structure has it. No water.
+void MyFrame::OnMinimizeFusion(wxCommandEvent& event) {
+    if (selectedVLP.IsEmpty()) {
+        wxMessageBox("Please select a VLP type first.");
         return;
     }
+    const wxString stem = Stem();
+    const wxString pgnFile = PgnFile();
+
+    if (!wxFileExists(stem + ".psf") || !wxFileExists(stem + ".pdb") || !wxFileExists(pgnFile)) {
+        wxMessageBox("Run 'Display PDB' first: it builds " + stem + ".psf and " + stem + ".pdb.");
+        return;
+    }
+    wxArrayString needed;
+    needed.Add("par_all36m_prot.prm");
+    needed.Add("fusion_fixed_atoms.py");
+    needed.Add("fusion_report.py");
+    needed.Add("minimize_fusion_template.conf");
+    if (!HaveFiles(needed, "Run ./setup.sh from the eviVLP repository to lay out the run folder."))
+        return;
+    if (!HaveNamd()) return;
+
+    RemoveDerived(false);
+
+    // 1. Which atoms move and which stay fixed.
+    if (!RunStep("python3 fusion_fixed_atoms.py " + stem + " " + pgnFile, "Choosing the atoms to minimize"))
+        return;
+
+    // 2. The NAMD configuration for this structure.
+    if (!RenderTemplate("minimize_fusion_template.conf", "minimize_fusion.conf", stem)) {
+        wxMessageBox("Could not write minimize_fusion.conf.", "Step failed", wxOK | wxICON_ERROR);
+        return;
+    }
+
+    // 3. Minimize. NAMD's log is kept in the run folder.
+    const wxString logFile = stem + "_min.log";
+    if (!RunStep(NamdWithCores() + " minimize_fusion.conf > " + logFile + " 2>&1",
+                 "The minimization (NAMD; see " + logFile + ")"))
+        return;
+    if (!wxFileExists(stem + "_min.coor")) {
+        wxMessageBox("NAMD did not write " + stem + "_min.coor. See " + logFile + " in the run folder.",
+                     "Step failed", wxOK | wxICON_ERROR);
+        return;
+    }
+    // binaryoutput is off, so the .coor file is a PDB file; give it that name.
+    wxCopyFile(stem + "_min.coor", stem + "_min.pdb");
+
+    // 4. Measure the new peptide bonds. fusion_report.py exits 1 when one is
+    //    still longer than 1.6 A.
+    const wxString report = stem + "_fusion_report.txt";
+    int rc;
+    {
+        wxBusyCursor busy;
+        rc = system(("python3 fusion_report.py " + stem + "_min.pdb " + pgnFile + " > " + report + " 2>&1").mb_str());
+    }
+    wxString text;
+    {
+        std::ifstream in(report.ToStdString());
+        std::ostringstream buf;
+        buf << in.rdbuf();
+        text = wxString(buf.str());
+    }
+    if (rc != 0) {
+        wxMessageBox("The minimization finished, but the new peptide bonds did not all close:\n\n" + text +
+                     "\nLook at " + stem + "_min.pdb before using it. The added protein may be caught "
+                     "on the capsid surface; a different orientation ('Process PDB' again) can help.",
+                     "Check the structure", wxOK | wxICON_WARNING);
+        return;
+    }
+    if (wxMessageBox(text + "\nMinimized structure: " + stem + "_min.pdb (use it with " + stem + ".psf).\n\n"
+                     "Open it in VMD?", "Minimization finished", wxYES_NO | wxICON_INFORMATION) == wxYES) {
+        if (HaveVmd()) LaunchViewer(stem + "_min.pdb");
+    }
+}
+
+// "Solvate and Minimize". Water box and ions around the minimized structure
+// (VMD solvate and autoionize), then minimization and a short run of the whole
+// periodic system with nothing fixed (NAMD).
+void MyFrame::OnSolvateMinimize(wxCommandEvent& event) {
+    if (selectedVLP.IsEmpty()) {
+        wxMessageBox("Please select a VLP type first.");
+        return;
+    }
+    const wxString stem = Stem();
+
+    if (!wxFileExists(stem + ".psf") || !wxFileExists(stem + "_min.pdb")) {
+        wxMessageBox("Run 'Minimize Fusion' first: the water is built around " + stem + "_min.pdb.");
+        return;
+    }
+    wxArrayString needed;
+    needed.Add("par_all36m_prot.prm");
+    needed.Add("par_water_ions.inp");
+    needed.Add("capsid_cell.py");
+    needed.Add("solvate_template.tcl");
+    needed.Add("minimize_solvated_template.conf");
+    if (!HaveFiles(needed, "Run ./setup.sh from the eviVLP repository to lay out the run folder."))
+        return;
+    if (!HaveVmd() || !HaveNamd()) return;
+
+    const wxString size = (selectedVLP == "QBeta")
+        ? "The solvated Qbeta capsid is about 3 million atoms."
+        : "The solvated TMV rod is several hundred thousand atoms.";
+    if (wxMessageBox(size + " Building the water box takes several minutes, and the minimization "
+                     "that follows can take hours on a desktop computer. The GUI window does not "
+                     "respond until both have finished.\n\nContinue?",
+                     "Solvate and Minimize", wxYES_NO | wxICON_QUESTION) != wxYES)
+        return;
+
+    // Remove the results of an earlier solvation, so a step that fails cannot
+    // be mistaken for one that worked.
+    const char* old[] = { "_water.psf", "_water.pdb", "_water.log", "_wb.psf", "_wb.pdb", "_wb.log",
+                          "_wb_cell.namd", "_wb_min.coor", "_wb_min.vel", "_wb_min.xsc",
+                          "_wb_min.dcd", "_wb_min.xst", "_wb_min.log" };
+    for (size_t i = 0; i < sizeof(old) / sizeof(old[0]); i++) {
+        if (wxFileExists(stem + old[i])) wxRemoveFile(stem + old[i]);
+    }
+
+    // 1. Water and ions.
+    if (!RenderTemplate("solvate_template.tcl", "solvate.tcl", stem)) {
+        wxMessageBox("Could not write solvate.tcl.", "Step failed", wxOK | wxICON_ERROR);
+        return;
+    }
+    const wxString solvLog = stem + "_wb.log";
+    if (!RunStep(ShellQuote(vmdCmd) + " -dispdev text -e solvate.tcl > " + solvLog + " 2>&1",
+                 "Adding water and ions (VMD; see " + solvLog + ")"))
+        return;
+    if (!wxFileExists(stem + "_wb.psf") || !wxFileExists(stem + "_wb.pdb")) {
+        wxMessageBox("VMD did not write " + stem + "_wb.psf and " + stem + "_wb.pdb. See " + solvLog +
+                     " in the run folder.", "Step failed", wxOK | wxICON_ERROR);
+        return;
+    }
+
+    // 2. The periodic cell, read from the solvated structure itself.
+    if (!RunStep("python3 capsid_cell.py " + stem + "_wb.pdb", "Reading the periodic cell")) return;
+
+    // 3. Minimize and run briefly.
+    if (!RenderTemplate("minimize_solvated_template.conf", "minimize_solvated.conf", stem)) {
+        wxMessageBox("Could not write minimize_solvated.conf.", "Step failed", wxOK | wxICON_ERROR);
+        return;
+    }
+    const wxString logFile = stem + "_wb_min.log";
+    if (!RunStep(NamdWithCores() + " minimize_solvated.conf > " + logFile + " 2>&1",
+                 "The solvated minimization (NAMD; see " + logFile + ")"))
+        return;
+    if (!wxFileExists(stem + "_wb_min.coor")) {
+        wxMessageBox("NAMD did not write " + stem + "_wb_min.coor. See " + logFile + " in the run folder.",
+                     "Step failed", wxOK | wxICON_ERROR);
+        return;
+    }
+
+    wxMessageBox("Solvated system: " + stem + "_wb.psf and " + stem + "_wb.pdb.\n"
+                 "After minimization: " + stem + "_wb_min.coor (coordinates) and " + stem +
+                 "_wb_min.xsc (periodic cell).\n\n'Get Files' collects them.",
+                 "Solvate and Minimize finished", wxOK | wxICON_INFORMATION);
 }
 
 void MyFrame::OnZipFiles(wxCommandEvent& event)
@@ -405,27 +707,24 @@ void MyFrame::OnZipFiles(wxCommandEvent& event)
         return;
     }
 
-    // The files 'Display PDB' wrote for the selected VLP.
+    // The files 'Display PDB' wrote for the selected VLP...
+    const wxString stem = Stem();
     wxArrayString filesToZip;
-    if (selectedVLP == "QBeta") {
-        filesToZip.Add("capsid.psf");
-        filesToZip.Add("capsid.pdb");
-    } else {
-        filesToZip.Add("rod.psf");
-        filesToZip.Add("rod.pdb");
-    }
+    filesToZip.Add(stem + ".psf");
+    filesToZip.Add(stem + ".pdb");
     if (!HaveFiles(filesToZip, "Run 'Display PDB' first; it builds these files."))
         return;
-    // The solvated TMV rod is included when the psfgen script produced it.
-    if (selectedVLP == "TMV" && wxFileExists("TMV_gen_capsid_wb.psf") && wxFileExists("TMV_gen_capsid_wb.pdb")) {
-        filesToZip.Add("TMV_gen_capsid_wb.psf");
-        filesToZip.Add("TMV_gen_capsid_wb.pdb");
+    // ...and the results of the two minimization steps, when they were run.
+    const char* optional[] = { "_min.pdb", "_fusion_report.txt",
+                               "_wb.psf", "_wb.pdb", "_wb_min.coor", "_wb_min.xsc" };
+    for (size_t i = 0; i < sizeof(optional) / sizeof(optional[0]); i++) {
+        if (wxFileExists(stem + optional[i])) filesToZip.Add(stem + optional[i]);
     }
 
     // Create timestamp for unique filename
     wxDateTime now = wxDateTime::Now();
     wxString timestamp = now.Format("%Y%m%d_%H%M%S");
-    wxString zipFileName = "capsid_files_" + timestamp + ".zip";
+    wxString zipFileName = stem + "_files_" + timestamp + ".zip";
 
     // Build the zip command
     // Using system zip command (available on macOS and Linux)

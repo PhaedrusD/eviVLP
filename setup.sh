@@ -125,6 +125,12 @@ else
         || warn "could not install MDAnalysis; the genetic GUI's 'Process PDB' step needs it (pip install MDAnalysis)"
 fi
 python3 "$REPO/sync_repo.py" --pull --module genetic_modification --gui "$GEN_DIR" | tail -4
+# The genetic GUI builds with CHARMM36m, the same protein and water/ion files the
+# chemical module ships, so they are copied from there rather than duplicated.
+for f in top_all36_prot.rtf par_all36m_prot.prm par_water_ions.inp; do
+    [ -f "$GEN_DIR/$f" ] || cp "$REPO/chemical_modification/data/$f" "$GEN_DIR/$f"
+done
+ok "CHARMM36m protein and water/ion files in $GEN_DIR"
 if ( cd "$GEN_DIR" && make -s all ); then
     ok "genetic GUI, rotate, rotate_TMV built in $GEN_DIR"
 else

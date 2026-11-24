@@ -1,36 +1,31 @@
-#!/usr/bin/env vmd -e
-# vmd -e load_rod.tcl
+# Show the built TMV rod in VMD, with one coat protein and the protein fused
+# to it highlighted.
+#
+#   vmd -e load_rod.tcl                     shows rod.pdb
+#   vmd -e load_rod.tcl -args rod_min.pdb   shows another coordinate file
+#
+# The GUI runs this after 'Display PDB' and after 'Minimize Fusion'.
 
-# Step 1: Run the PGN script to generate PSF/PDB
-puts "Running TMV_capsid.pgn to generate rod.psf and rod.pdb..."
+set coords rod.pdb
+if {[info exists argv] && [llength $argv] > 0} { set coords [lindex $argv 0] }
 
-# Step 2: Load the generated PSF/PDB
 mol new rod.psf
-mol addfile rod.pdb
-
-# Step 3: Delete default representation
+mol addfile $coords waitfor all
 mol delrep 0 top
 
-# Step 4: Add representation for chains I, J, K (CPK, ColorID 1 = red)
+# Coat protein A and the added protein fused to it, AX
+# (segment names as written by TMV_pgn_writer_template.py).
 mol representation CPK
 mol color ColorID 1
-mol selection "segname A "
+mol selection "segname A AX"
 mol material Opaque
 mol addrep top
 
-mol representation CPK
-mol color ColorID 1
-mol selection "segname AX "
-mol material Opaque
-mol addrep top
-
-
-
-# Step 5: Add representation for patch segments (CPK, ColorID 1 = blue)
-mol representation LINES
-mol color name
+# Everything, as lines coloured by atom.
+mol representation Lines
+mol color Name
 mol selection "all"
 mol material Transparent
 mol addrep top
 
-puts "Visualization setup complete!"
+puts "Showing $coords."
