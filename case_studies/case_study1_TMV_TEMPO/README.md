@@ -144,7 +144,7 @@ term. The aminoxyl bond is `~1.26 A` and has no hydrogen.
 
 So the group is parameterised by hand. The values below are the ones actually
 used in the 2023 production runs, recovered from `extra.prm` and
-`RESI LYT` / `RESI YMT` in `top_all27_prot_na_CBD.inp`, and confirmed against
+`RESI LYT` / `RESI YMT` in the 2023 topology file `top_all27_prot_na_CBD.inp` (a lab file that is not part of this repository), and confirmed against
 the production structure `T158K_new.psf` (segment `PA1`, residue 158). The
 T158K and Y139 arms used identical values.
 

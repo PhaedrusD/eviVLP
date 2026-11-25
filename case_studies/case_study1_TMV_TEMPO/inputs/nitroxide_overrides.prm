@@ -37,7 +37,8 @@
 * AS-SIMULATED RECORD
 *   These values, and the charges in the table below, are the ones actually
 *   used in the 2023 runs. Verified against RESI LYT (T158K arm) and RESI YMT
-*   (Y139 arm) in top_all27_prot_na_CBD.inp, and against the production
+*   (Y139 arm) in the 2023 topology file top_all27_prot_na_CBD.inp (a lab file
+*   not distributed with eviVLP), and against the production
 *   structure T158K_new.psf, segment PA1 residue 158, where N7 carries
 *   +0.167 and O3 carries -0.379.
 * ----------------------------------------------------------------------------
