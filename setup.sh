@@ -1,6 +1,7 @@
 #!/bin/bash
-# eviVLP one-command setup: the chemical-modification GUI and the
-# genetic-modification GUI, each in its own run folder.
+# EVI (repository eviVLP) one-command setup: evi-chem, the chemical-modification
+# GUI (./GUI), and evi-gen, the genetic-modification GUI (./GGUI), each in its
+# own run folder.
 #
 #   git clone https://github.com/PhaedrusD/eviVLP.git
 #   cd eviVLP
@@ -149,7 +150,9 @@ for f in top_all36_prot.rtf par_all36m_prot.prm par_water_ions.inp charmm36_sour
 done
 ok "CHARMM36m protein and water/ion files in $GEN_DIR"
 if ( cd "$GEN_DIR" && make -s all ); then
-    ok "genetic GUI, rotate, rotate_TMV built in $GEN_DIR"
+    ok "GGUI, rotate, rotate_TMV built in $GEN_DIR"
+    # Earlier versions named this binary GUI; remove a stale copy so ./GUI is never the old genetic build.
+    rm -f "$GEN_DIR/GUI"
 else
     warn "the genetic build failed - see the compiler output above. The chemical GUI is not affected."
 fi
@@ -173,8 +176,8 @@ fi
 
 echo
 echo "Done. Start a GUI from its own run folder:"
-echo "  cd \"$RUN_DIR\" && ./GUI          # chemical modification"
-echo "  cd \"$GEN_DIR\" && ./GUI   # genetic modification"
+echo "  cd \"$RUN_DIR\" && ./GUI     # evi-chem: chemical modification"
+echo "  cd \"$GEN_DIR\" && ./GGUI    # evi-gen:  genetic modification"
 echo "Test inputs:"
 echo "  chemical: $REPO/case_studies/case_study1_TMV_TEMPO/inputs/TEMPO.pdb (override file nitroxide_overrides.prm beside it)"
 echo "  genetic:  $REPO/case_studies/case_study2_QB_zdomain/inputs/2SPZ_P8.pdb"

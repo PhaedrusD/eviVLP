@@ -30,8 +30,8 @@ Each project contains:
 git clone https://github.com/PhaedrusD/eviVLP.git
 cd eviVLP
 ./setup.sh                          # run folders default to ~/eviVLP_run and ~/eviVLP_run_genetic; pass a path to choose
-cd ~/eviVLP_run && ./GUI            # chemical modification GUI
-cd ~/eviVLP_run_genetic && ./GUI    # genetic modification GUI
+cd ~/eviVLP_run && ./GUI             # evi-chem: chemical modification GUI
+cd ~/eviVLP_run_genetic && ./GGUI    # evi-gen: genetic modification GUI
 ```
 
 `setup.sh` checks the build prerequisites (installing them with Homebrew on macOS when it can) and then sets up each GUI in its own flat run folder: it lays that project's `src/`, `scripts/`, `tcl/` and `data/` out side by side, builds the GUI and its helper programs there (the internal-coordinate generators for the chemical GUI, the placement programs `rotate` and `rotate_TMV` for the genetic GUI), and reports where it found VMD and NAMD. The two GUIs need separate folders because they use different files with the same names. Re-running `setup.sh` after a `git pull` refreshes the run folders without overwriting files you have edited there.

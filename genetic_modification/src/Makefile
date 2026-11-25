@@ -4,6 +4,9 @@
 # genetic run folder by sync_repo.py (setup.sh does both and then runs
 # `make all` there).
 #
+# The genetic GUI binary is called GGUI (the chemical-modification GUI is GUI), so
+# the two can be told apart and started by name.
+#
 # Rebuild the GUI after any change to gen_GUI.cpp or FileProcessor.cpp, and a
 # placement program after any change to its source.
 
@@ -15,9 +18,9 @@ WX_LIBS  := $(shell wx-config --libs core,base)
 .PHONY: all gui tools clean
 all: gui tools
 
-gui: GUI
-GUI: gen_GUI.cpp FileProcessor.cpp FileProcessor.h
-	$(CXX) $(CXXSTD) gen_GUI.cpp FileProcessor.cpp $(WX_CXX) $(WX_LIBS) -o GUI
+gui: GGUI
+GGUI: gen_GUI.cpp FileProcessor.cpp FileProcessor.h
+	$(CXX) $(CXXSTD) gen_GUI.cpp FileProcessor.cpp $(WX_CXX) $(WX_LIBS) -o GGUI
 
 # Placement programs: standalone, no wxWidgets. The GUI runs `rotate` for
 # Qbeta (protein outside a sphere, checked against partial_capsid.xyz) and
@@ -33,4 +36,4 @@ rotate_TMV: rotate_matrix_TMV.cpp
 	$(CXX) $(CXXSTD) -O2 rotate_matrix_TMV.cpp -o rotate_TMV
 
 clean:
-	rm -f GUI rotate rotate_TMV
+	rm -f GGUI rotate rotate_TMV

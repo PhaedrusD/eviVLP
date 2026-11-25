@@ -2256,7 +2256,7 @@ class MyApp : public wxApp
 {
 public:
     virtual bool OnInit() {
-        MyFrame* frame = new MyFrame("Create Novel Amino Acid");
+        MyFrame* frame = new MyFrame("EVI chemical modification (evi-chem)");
         frame->Show(true);
         return true;
     }

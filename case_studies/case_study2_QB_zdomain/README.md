@@ -16,7 +16,7 @@ The Qβ coat protein templates are not duplicated here. `setup.sh` copies them f
 After `./setup.sh` (see the top-level README):
 
 ```
-cd ~/eviVLP_run_genetic && ./GUI
+cd ~/eviVLP_run_genetic && ./GGUI
 ```
 
 1. **VLP & Protein Selection** tab: choose `QBeta`, click **Select Protein File** and browse to `inputs/2SPZ_P8.pdb` in this folder, then click **Process PDB**. This aligns the Z domain to the coat protein's C-terminus, searches for an orientation that clears the capsid, and writes `P2_nu.pdb`. It takes a few seconds.

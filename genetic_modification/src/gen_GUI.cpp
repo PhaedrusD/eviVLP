@@ -158,7 +158,7 @@ public:
 wxIMPLEMENT_APP(MyApp);
 
 bool MyApp::OnInit() {
-    MyFrame* frame = new MyFrame("VLP Genetic Modification");
+    MyFrame* frame = new MyFrame("EVI genetic modification (evi-gen)");
     frame->Show(true);
     return true;
 }
