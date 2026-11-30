@@ -80,7 +80,8 @@ is supplied as the **free acid**, not as a pre-activated ester.
 
 **Prerequisite (one time).** The TMV N-terminus model residue must be installed,
 because a lysine job also modifies the N-terminus (below). Send
-`chemical_modification/data/BBS_TMV.mol2` to CGenFF once, then
+`chemical_modification/data/BBS_TMV.mol2` to CGenFF once (with *include parameters
+that are already in CGenFF* ticked), then
 `python3 install_nterm_reference.py BBT.str` and click *Run Renaming*.
 
 The GUI has four tabs, worked through left to right.
@@ -117,7 +118,8 @@ The GUI has four tabs, worked through left to right.
 6. Click **Process Patch Maker**. It writes `PRES ZAP` and `PRES ZPP` into the
    topology file and runs psfgen to give `patched.pdb/psf` and `ntrm.pdb/psf`.
 7. Click **Download NAA.mol2** and **Download ntrm.mol2 (Lysine runs)** and
-   send both to CGenFF as two separate jobs. A lysine run needs both; cysteine
+   send both to CGenFF as two separate jobs, ticking *include parameters that
+   are already in CGenFF* before processing each one. A lysine run needs both; cysteine
    and tyrosine runs need only `naa.mol2`. Import each result with its own
    **Import ... CGenFF result (zip/str)** button. The GUI rejects a stream file
    that does not match the mol2 it was requested for.
@@ -132,9 +134,10 @@ The GUI has four tabs, worked through left to right.
 
 10. Select **TMV** as the VLP type.
 11. Click **1. Build Modified Monomer(s)**.
-12. Click **2. Minimize Monomer (protein fixed)**. The GUI will assemble the
-    rod without it, but for this site the whole lysine side chain is built
-    from the internal-coordinate table, so do not skip it.
+12. Click **2. Minimize Monomer (protein fixed)**. This step is optional: the
+    GUI assembles the rod without it. For this site, though, the whole lysine
+    side chain is built from the internal-coordinate table, so it is
+    recommended.
 13. Click **3. Assemble And View Capsid**. The monomer is replicated along the
     helical axis (49 copies), the rod is assembled, solvated and ionised, and
     VMD opens it.
