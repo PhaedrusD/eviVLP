@@ -20,16 +20,12 @@ In `inputs/`:
 | `TEMPO.pdb` | 4-amino-TEMPO(H+) with a 6-aminohexanoic acid linker, 50 atoms, all hydrogens; linker amine protonated, so the conjugated residue is +1 |
 | `fix_tempo_input.py` | how `TEMPO.pdb` was repaired; see "Repairing the input structure" |
 | `nitroxide_overrides.prm` | hand-curated aminoxyl radical charges and parameters; select it in the GUI as the charge override file |
-| `fix_atom_naming.py` | reconciles PDB atom names with the stream file |
+| `fix_atom_naming.py` | standalone version of the GUI's *Run Renaming* step (reconciles PDB atom names with a stream file); not needed for a GUI run |
+| `map_override_atoms.py` | refreshes the atom names in `nitroxide_overrides.prm` after a CGenFF import |
 | `tmv_K158.pdb` | the T158K coat protein; see "The mutated site" below |
-| `TEMPO.mol2` | **stale** — 43-atom upload, predates the methyl fix |
-| `TEMPO.str` | **stale** — CGenFF result for the 43-atom structure |
-| `topology_entry.rtf` | **stale** — `RESI ONE` block from that same result |
 
-The three files marked stale were generated from the 2,6-dimethyl structure.
-They are kept only as a record of the earlier run. Re-running the CGenFF step
-on the corrected `TEMPO.pdb` regenerates all three, and the atom names will
-differ because the molecule now has six more atoms.
+The MOL2, stream and topology files are not stored here: the GUI regenerates
+them from `TEMPO.pdb` during the run.
 
 ### The mutated site, and why it is not the GUI default
 
@@ -66,14 +62,15 @@ arm, not to a default run.
 
 ### Relevant atoms of `RESI ONE`
 
-From the **stale** `TEMPO.str`. The atom picks below will change when
-CGenFF is re-run on the corrected structure; re-take them before use.
+Atom names as CGenFF assigns them for the 50-atom `TEMPO.pdb`. CGenFF names
+atoms by element in the order they appear in the upload, so a different input
+file gives different names.
 
 | Group | Atoms |
 |---|---|
-| Nitroxide (the reporter) | `N1` (NG301) – `O1` (OG312), on the piperidine ring `C1 C2 C3 N1 C5 C6` |
-| Carboxylic acid (the handle) | `C13` (CG2O2) = `O3` (OG2D1), `C13` – `O2` (OG311) – `H25` |
-| Link to the ring | `C12` – `C13` |
+| Nitroxide (the reporter) | `N1` – `O1`, on the piperidine ring |
+| Carboxylic acid (the handle) | `C15` = `O3`, `C15` – `O2` – `H23` |
+| Linker carbons next to the acid | `C14` (bonded to `C15`), then `C13` |
 
 ## Methodology
 
@@ -86,33 +83,64 @@ because a lysine job also modifies the N-terminus (below). Send
 `chemical_modification/data/BBS_TMV.mol2` to CGenFF once, then
 `python3 install_nterm_reference.py BBT.str` and click *Run Renaming*.
 
-1. Select **TMV** as the VLP and **Lysine** as the residue. The GUI resolves the
-   coat protein to `tmv_K158.pdb`.
-2. Load `TEMPO.pdb` as the incoming molecule, and send the generated `one.mol2`
-   to CGenFF. Import the returned zip; the GUI extracts `one.str` and verifies it
-   against `one.mol2`.
-3. Select the junction atoms in the viewer:
+The GUI has four tabs, worked through left to right.
+
+**Tab 1, Initial Setup**
+
+1. Select **Lysine** as the amino acid.
+2. Click **Select Incoming Drug** and choose `TEMPO.pdb`; the GUI converts it
+   to `one.mol2`. Click **Download one.mol2** and upload that file to CGenFF,
+   with *include parameters that are already in CGenFF* ticked (tick it for
+   every CGenFF job in this run).
+3. Click **Import CGenFF result (zip/str)** and choose the returned zip; the
+   GUI extracts `one.str` and verifies it against `one.mol2`. Then click
+   **Run Renaming**.
+
+**Tab 2, Atom Configuration**
+
+4. Select the junction atoms in the viewer:
 
    | Slot | Atom | Role |
    |---|---|---|
-   | 1st bonded (`*T1`) | `C13` | carbonyl carbon, bonds to `NZ` |
-   | 2nd bonded (`*T2`) | `O3` | carbonyl oxygen |
-   | 3rd bonded (`*T3`) | `C12` | α-carbon |
-   | deleted | `O2`, `H25` | the hydroxyl leaving group |
+   | 1st bonded | `C15` | carboxyl carbon, bonds to `NZ` |
+   | 2nd bonded | `C14` | carbon next to the carboxyl carbon |
+   | 3rd bonded | `C13` | next carbon along the linker |
+   | deleted | `O2`, `H23` | the hydroxyl leaving group |
 
    All three bonded slots must be filled; with fewer, the deleted-atom slots
-   shift.
-4. *Process File* orients TEMPO on the lysine (and, in parallel, on the
-   N-terminus model).
-5. *Process Patch Maker* writes `PRES ZAP` and `PRES ZPP` into the topology file
-   and runs psfgen to give `patched.pdb/psf` and `ntrm.pdb/psf`.
-6. Send **both** `naa.mol2` and `ntrm.mol2` to CGenFF — two separate jobs — and
-   import both results. The GUI rejects a stream file that does not match the
-   mol2 it was requested for.
-7. *Create Novel Amino Acid* builds `RESI NAA` and `RESI NPC`, inserts the
-   cross-force-field parameters, and validates both internal-coordinate tables.
-8. *Create And View Capsid* builds the modified monomer, replicates it along the
-   helical axis (49 copies), assembles the rod, then solvates and ionises it.
+   shift. Click **Confirm Atom Selection**.
+5. Click **Process and Orient Drug**. TEMPO is oriented on the lysine (and, in
+   parallel, on the N-terminus model).
+
+**Tab 3, Topology & Patch**
+
+6. Click **Process Patch Maker**. It writes `PRES ZAP` and `PRES ZPP` into the
+   topology file and runs psfgen to give `patched.pdb/psf` and `ntrm.pdb/psf`.
+7. Click **Download NAA.mol2** and **Download ntrm.mol2 (Lysine runs)** and
+   send both to CGenFF as two separate jobs. A lysine run needs both; cysteine
+   and tyrosine runs need only `naa.mol2`. Import each result with its own
+   **Import ... CGenFF result (zip/str)** button. The GUI rejects a stream file
+   that does not match the mol2 it was requested for.
+8. Refresh the override file's atom names with
+   `python3 map_override_atoms.py nad.str nitroxide_overrides.prm`, then click
+   **Charge override file...** and choose `nitroxide_overrides.prm`.
+9. Click **Create Novel Amino Acid**. It builds `RESI NAA` and `RESI NPC`,
+   inserts the cross-force-field parameters, and validates both
+   internal-coordinate tables.
+
+**Tab 4, Capsid Operations**
+
+10. Select **TMV** as the VLP type.
+11. Click **1. Build Modified Monomer(s)**.
+12. Click **2. Minimize Monomer (protein fixed)**. The GUI will assemble the
+    rod without it, but for this site the whole lysine side chain is built
+    from the internal-coordinate table, so do not skip it.
+13. Click **3. Assemble And View Capsid**. The monomer is replicated along the
+    helical axis (49 copies), the rod is assembled, solvated and ionised, and
+    VMD opens it.
+14. Optional: click **Minimize Capsid**. It minimizes the solvated rod and can
+    take a long time.
+15. Click **Package Files (Zip)**.
 
 ### Two consequences specific to this site
 
