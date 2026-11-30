@@ -61,7 +61,7 @@ If you are trying eviVLP for the first time, start with case study 1: it exercis
 Software you install:
 
 - A C++17 compiler and wxWidgets 3.x (`brew install wxwidgets` on macOS)
-- Python 3 with NumPy and Biopython (`pip install numpy biopython`); the genetic-modification GUI additionally needs MDAnalysis (`pip install MDAnalysis`)
+- Python 3 (developed and tested with 3.11.8) with NumPy and Biopython (`pip install numpy biopython`); the genetic-modification GUI additionally needs MDAnalysis (`pip install MDAnalysis`)
 - Open Babel (`brew install open-babel`) — converts the drug structure to MOL2
 - VMD 1.9.4 or later (psfgen and viewing)
 - NAMD 3.x (minimisation)
