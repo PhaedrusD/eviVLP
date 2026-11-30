@@ -564,7 +564,7 @@ wxPanel* MyFrame::CreateTopologyPanel(wxNotebook* notebook)
     wxStaticBoxSizer* instrBox = new wxStaticBoxSizer(wxVERTICAL, panel, "CGenFF instructions");
     wxStaticText* naaInstructionText = new wxStaticText(panel, wxID_ANY,
         "1. Download naa.mol2 and upload it to https://cgenff.silcsbio.com/ "
-        "*** Tick 'include parameters that are already in CGenFF' *** "
+        "*** Click 'Copy Existing Params' before processing *** "
         "Without it the .str holds only the new, analogy-derived terms and every "
         "other term must come from your local par_all36_cgenff.prm, so a newer "
         "service library than your local release breaks the run.\n\n"

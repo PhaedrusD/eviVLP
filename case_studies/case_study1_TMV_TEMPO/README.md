@@ -80,8 +80,8 @@ is supplied as the **free acid**, not as a pre-activated ester.
 
 **Prerequisite (one time).** The TMV N-terminus model residue must be installed,
 because a lysine job also modifies the N-terminus (below). Send
-`chemical_modification/data/BBS_TMV.mol2` to CGenFF once (with *include parameters
-that are already in CGenFF* ticked), then
+`chemical_modification/data/BBS_TMV.mol2` to CGenFF once (click **Copy Existing
+Params** before processing), then
 `python3 install_nterm_reference.py BBT.str` and click *Run Renaming*.
 
 The GUI has four tabs, worked through left to right.
@@ -91,7 +91,7 @@ The GUI has four tabs, worked through left to right.
 1. Select **Lysine** as the amino acid.
 2. Click **Select Incoming Drug** and choose `TEMPO.pdb`; the GUI converts it
    to `one.mol2`. Click **Download one.mol2** and upload that file to CGenFF,
-   with *include parameters that are already in CGenFF* ticked (tick it for
+   after clicking **Copy Existing Params** on the CGenFF page (do this for
    every CGenFF job in this run).
 3. Click **Import CGenFF result (zip/str)** and choose the returned zip; the
    GUI extracts `one.str` and verifies it against `one.mol2`. Then click
@@ -118,14 +118,20 @@ The GUI has four tabs, worked through left to right.
 6. Click **Process Patch Maker**. It writes `PRES ZAP` and `PRES ZPP` into the
    topology file and runs psfgen to give `patched.pdb/psf` and `ntrm.pdb/psf`.
 7. Click **Download NAA.mol2** and **Download ntrm.mol2 (Lysine runs)** and
-   send both to CGenFF as two separate jobs, ticking *include parameters that
-   are already in CGenFF* before processing each one. A lysine run needs both; cysteine
+   send both to CGenFF as two separate jobs, clicking **Copy Existing Params**
+   on the CGenFF page before processing each one. A lysine run needs both; cysteine
    and tyrosine runs need only `naa.mol2`. Import each result with its own
    **Import ... CGenFF result (zip/str)** button. The GUI rejects a stream file
    that does not match the mol2 it was requested for.
-8. Refresh the override file's atom names with
-   `python3 map_override_atoms.py nad.str nitroxide_overrides.prm`, then click
-   **Charge override file...** and choose `nitroxide_overrides.prm`.
+8. Charge overrides (this case study only; do it after both CGenFF results are
+   imported and before the next step). CGenFF names atoms in the order they
+   appear in the upload, so first refresh the atom names in the override file:
+   copy `map_override_atoms.py` and `nitroxide_overrides.prm` from `inputs/`
+   into the run folder and run
+   `python3 map_override_atoms.py naa.str nitroxide_overrides.prm` there
+   (add `--dry-run` to check what it would change). Then, on this tab, click
+   **Charge override file...** and choose that `nitroxide_overrides.prm`. The
+   charges are applied when you click the next button.
 9. Click **Create Novel Amino Acid**. It builds `RESI NAA` and `RESI NPC`,
    inserts the cross-force-field parameters, and validates both
    internal-coordinate tables.
