@@ -9,6 +9,8 @@ Reproduces the hybrid VLP system described in Brown, Fiedler, and Finn, *Biochem
 | `2SPZ.pdb` | NMR solution structure of the Z domain (RCSB PDB 2SPZ, model 1 extracted) |
 | `2SPZ_P8.pdb` | Z domain with an N-terminal (G₄S)G₃ spacer; the structure used as the GUI input |
 
+The spacer is required. With the unmodified `2SPZ.pdb` the placement search finds no orientation free of steric overlap with the capsid (no atom pair closer than 0.5 Å); with the spacer it does. Use `2SPZ_P8.pdb`, not `2SPZ.pdb`, as the GUI input.
+
 The Qβ coat protein templates are not duplicated here. `setup.sh` copies them from `genetic_modification/data/` into the genetic run folder: `fix_a.pdb`, `fix_b.pdb`, and `fix_c.pdb` (the three quasi-equivalent T=3 conformations), `QB_ready.pdb` (the chain the Z domain is aligned to), and `partial_capsid.xyz` (the neighbouring capsid the placement search must clear).
 
 ## Running it
@@ -32,7 +34,7 @@ If a step fails, the GUI says which one; the step's own output is in the Termina
 
 Every coat protein has the standard charged N-terminus, and every chain end that is not fused has the standard charged C-terminus. A coat protein that carries the Z domain has no free C-terminus: its last residue (Tyr132) is joined to the first residue of the added protein by an ordinary peptide bond.
 
-The added protein is positioned 6 Å from the coat protein's C-terminal carbon before the two are joined, so that the placement search starts clear of the surface. The new peptide bond is therefore about 6 Å long in `capsid.pdb`, and some atoms of the added protein can lie within about 2 Å of the surrounding capsid. **Minimize Fusion** closes the bonds and relieves those contacts; use `capsid_min.pdb`, not `capsid.pdb`, as the starting structure for dynamics. If a bond is still longer than 1.6 Å afterwards the GUI says so. With 60 copies, neighbouring added proteins can also overlap in the starting structure, because the placement search checks each copy against the capsid but not against the other copies.
+The added protein is positioned 6 Å from the coat protein's C-terminal carbon before the two are joined, so that the placement search starts clear of the surface. The new peptide bond is therefore about 6 Å long in `capsid.pdb` (the CHARMM36m peptide C–N bond has one minimum, at 1.345 Å, so minimization draws the two atoms together), and some atoms of the added protein can lie within about 2 Å of the surrounding capsid. **Minimize Fusion** closes the bonds and relieves those contacts; use `capsid_min.pdb`, not `capsid.pdb`, as the starting structure for dynamics. If a bond is still longer than 1.6 Å afterwards the GUI says so. With 60 copies, neighbouring added proteins can also overlap in the starting structure, because the placement search checks each copy against the capsid but not against the other copies.
 
 The force field is CHARMM36m throughout (`top_all36_prot.rtf`, `par_all36m_prot.prm`). The two segments are joined with CHARMM36's `LINK` patch, which also sets the backbone correction maps (CMAP) of the two residues that meet.
 
