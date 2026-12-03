@@ -42,6 +42,7 @@ the clean base and "Run Renaming" now resets `par_GUI.prm` from it.
 | A7 | CGenFF (web) | user | `naa.mol2` | `naa.str` |
 | A8 | Create topology | `noX.py` | `naa.pdb` | `nad.pdb` (cap atoms removed) |
 | A9 | | `noX_psf.py` | `naa.pdb`, `naa.str` | `nad.str` |
+| A9b | | `charge_fix_naa.py naa.str nad.str` (each cap's charge folded into the backbone atom it was bonded to; stops if the net charge does not match `naa.str`) | `naa.str`, `nad.str` | `nad.str` |
 | A10 | | `rename_atom_types_naa.py aa nad.str` | `nad.str` | `nad.str` (protein types → C36; redundant params dropped; permutations added) |
 | A11 | | `fix_atom_naming_pdb_naa.py` | `nad.str`, `nad.pdb` | `nad.pdb` (names from str, resname NAA, resid 1) |
 | A12 | | `./IC_naa` | `nad.str`, `nad.pdb`, rtf | `RESI NAA` + IC table appended to `top_all36_cgenff_CBD.rtf` |

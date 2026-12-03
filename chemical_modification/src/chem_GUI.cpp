@@ -1591,7 +1591,20 @@ void MyFrame::OnCreateTopology(wxCommandEvent& event)
         return;
     }
     statusText->AppendText("noX_psf.py executed successfully.\n");
-    
+
+    // The cap atoms just removed carried a small charge (about +0.016 e). Add each
+    // cap's charge to the backbone atom it was bonded to, so the residue keeps the
+    // net charge CGenFF assigned. Must run before the rename and the overrides.
+    wxString chargeFixNaa = "python3 charge_fix_naa.py naa.str nad.str";
+    statusText->AppendText("Running command: " + chargeFixNaa + "\n");
+    int chargeFixNaaResult = system(chargeFixNaa.mb_str());
+
+    if (chargeFixNaaResult != 0) {
+        statusText->AppendText("Error: charge_fix_naa.py failed.\n");
+        return;
+    }
+    statusText->AppendText("charge_fix_naa.py executed successfully.\n");
+
     wxString renameTypes = "python3 rename_atom_types_naa.py " + aminoAcidAbbrev + " nad.str";
     statusText->AppendText("Running command: " + renameTypes + "\n");
     int renameResult = system(renameTypes.mb_str());
