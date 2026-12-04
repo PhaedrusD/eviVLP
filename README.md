@@ -115,7 +115,7 @@ Department of Chemistry and Biochemistry, University of Texas at Dallas
 
 The eviVLP source code, scripts and documentation are released under the [MIT License](LICENSE), copyright The University of Texas at Dallas.
 
-The MIT License does not cover the CHARMM force-field files or material derived from them. The CHARMM36m files that `setup.sh` downloads and builds belong to the MacKerell laboratory and remain subject to their developers' terms, as do `par_GUI_template.prm` (CHARMM36 values re-typed to CGenFF atom names) and the CGenFF program output in `evivlp_cgenff_residues.rtf` (see "What is included"). No CHARMM or CGenFF topology or parameter file is part of this repository. The protein structures in the case studies and templates come from the RCSB Protein Data Bank.
+The MIT License does not cover the CHARMM force-field files or material derived from them. The CHARMM36m files that `setup.sh` downloads and builds belong to the MacKerell laboratory and remain subject to their developers' terms, as do `par_GUI_template.prm` (CHARMM36 values re-typed to CGenFF atom names) and the CGenFF program output in `evivlp_cgenff_residues.rtf` (see "What is included"). No CHARMM or CGenFF topology or parameter file is part of this repository. The protein structures come from the RCSB Protein Data Bank: the Qβ coat-protein templates from entry 1QBE (Golmohammadi et al., *Structure* 1996, 4, 543–554), the TMV templates from entry 2TMV (Namba et al., *J. Mol. Biol.* 1989, 208, 307–325), and the Z domain of case study 2 from entry 2SPZ (Tashiro et al., *J. Mol. Biol.* 1997, 272, 573–590).
 
 ## Citation
 
