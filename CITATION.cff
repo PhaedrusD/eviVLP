@@ -1,16 +1,24 @@
 cff-version: 1.2.0
-message: "If you use eviVLP, please cite it using the metadata below (the JCIM article, once published) and cite CHARMM36m and CGenFF as described in the README."
-title: "EVI: A GUI Tool to Facilitate Customized Modifications of Virus-Like Particles for Visualization and Molecular Modeling"
+message: "If you use EVI, please cite this release (and the article, once published), and cite CHARMM36m and CGenFF as described in the README."
+title: "EVI (eviVLP): A Graphical Tool for Building Modified Virus-Like Particles for Molecular Simulation"
 type: software
+version: "1.0.0"
+date-released: "2026-12-04"
+abstract: "EVI builds chemically and genetically modified virus-like particles for visualization and molecular dynamics simulation. evi-chem attaches a small molecule to lysine, cysteine, tyrosine, or the N-terminal amine of a coat protein, builds the modified residue with CHARMM36m and CGenFF parameters, and assembles the particle. evi-gen fuses a protein to the coat-protein C-terminus, searches for an orientation clear of the capsid, and builds and minimizes the particle. Templates are provided for bacteriophage Qbeta and tobacco mosaic virus."
 authors:
   - family-names: Darwin
-    given-names: Cary
-    affiliation: "Department of Chemistry, University of Texas at Dallas"
+    given-names: "Cary B."
+    affiliation: "Department of Chemistry and Biochemistry, University of Texas at Dallas"
+  - family-names: Nielsen
+    given-names: "Steven O."
+    affiliation: "Department of Chemistry and Biochemistry, University of Texas at Dallas"
 repository-code: "https://github.com/PhaedrusD/eviVLP"
+url: "https://github.com/PhaedrusD/eviVLP"
 license: MIT
 keywords:
   - virus-like particles
   - molecular dynamics
   - CHARMM
+  - CGenFF
   - NAMD
   - VMD

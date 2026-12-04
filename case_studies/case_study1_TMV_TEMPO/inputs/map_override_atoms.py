@@ -37,7 +37,7 @@ Resolution is strict: a role that resolves to the wrong number of atoms is an
 error naming what was found, and nothing is written.
 
 usage: python3 map_override_atoms.py <str_file> <override_file> [--dry-run]
-       e.g. python3 map_override_atoms.py nad.str nitroxide_overrides.prm
+       e.g. python3 map_override_atoms.py naa.str nitroxide_overrides.prm
 """
 import sys, re, os, shutil
 

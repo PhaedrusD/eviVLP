@@ -92,7 +92,7 @@ You do not need to obtain any force-field files yourself, and none is stored in 
 
 Files that are produced during a run — `one.mol2`, `naa.str`, `ntrm.str`, `nad.str`, `ntrm_clean.str`, `par_GUI.prm`, `top_all36_cgenff_CBD.rtf`, the filled `patch_maker_*.py` / `orient_place_drug_*.py` scripts, and every PSF/PDB the pipeline builds — are not tracked. The one input you supply is the drug or label structure as a PDB with all hydrogens; the case studies each provide one.
 
-The CHARMM36m files that `setup.sh` builds (`top_all36_prot.rtf`, `par_all36m_prot.prm`, `par_water_ions.inp`) are the work of the MacKerell laboratory (charmm.org) and remain subject to their developers' terms; they are taken from the official archive on the user's computer and are not distributed here. `par_GUI_template.prm`, which is in the repository, consists of CHARMM36 protein-backbone terms re-typed to CGenFF atom names. CGenFF's own topology and parameter files (cgenff.com) are likewise obtained from their official source at install time and are not part of this repository. The repository does include output that the CGenFF program generated for specific molecules, namely the five residue definitions in `evivlp_cgenff_residues.rtf` (`LYE`, `CYE`, `TYE`, `BBQ`, `BBT`) and the TEMPO stream file `TEMPO.str` in case study 1; that output is subject to the CGenFF terms of use. Please cite CHARMM36m (Huang et al., *Nat. Methods* 2017, 14, 71–73) and CGenFF (Vanommeslaeghe et al., *J. Comput. Chem.* 2010, 31, 671–690) in work that uses eviVLP. CGenFF parameters for new molecules come from the CGenFF web service under its own terms of use; commercial users need their own CGenFF access from SilcsBio.
+The CHARMM36m files that `setup.sh` builds (`top_all36_prot.rtf`, `par_all36m_prot.prm`, `par_water_ions.inp`) are the work of the MacKerell laboratory (charmm.org) and remain subject to their developers' terms; they are taken from the official archive on the user's computer and are not distributed here. `par_GUI_template.prm`, which is in the repository, consists of CHARMM36 protein-backbone terms re-typed to CGenFF atom names. CGenFF's own topology and parameter files (cgenff.com) are likewise obtained from their official source at install time and are not part of this repository. The repository does include output that the CGenFF program generated for specific molecules, namely the five residue definitions in `evivlp_cgenff_residues.rtf` (`LYE`, `CYE`, `TYE`, `BBQ`, `BBT`); that output is subject to the CGenFF terms of use. Please cite CHARMM36m (Huang et al., *Nat. Methods* 2017, 14, 71–73) and CGenFF (Vanommeslaeghe et al., *J. Comput. Chem.* 2010, 31, 671–690) in work that uses eviVLP. CGenFF parameters for new molecules come from the CGenFF web service under its own terms of use; commercial users need their own CGenFF access from SilcsBio.
 
 ## CGenFF parameterization
 
@@ -104,20 +104,19 @@ This web step is the same on macOS and Linux; a local CGenFF installation is not
 
 ## Status
 
-In active development as part of a PhD dissertation. A manuscript describing the software and its application to VLP–small molecule conjugates is in preparation.
+Version 1.0.0 is the version described in the accompanying manuscript, *EVI: A Graphical Tool for Building Modified Virus-Like Particles for Molecular Simulation*. The program is called EVI; this repository is eviVLP; the two interfaces are evi-chem (chemical modification) and evi-gen (genetic modification). Bug reports and requests are handled through the [issue tracker](https://github.com/PhaedrusD/eviVLP/issues).
 
-## Author
+## Authors
 
-**Cary Darwin**  
-PhD Candidate, Nielsen Lab  
-Department of Chemistry, University of Texas at Dallas
+**Cary B. Darwin** and **Steven O. Nielsen**  
+Department of Chemistry and Biochemistry, University of Texas at Dallas
 
 ## License
 
 The eviVLP source code, scripts and documentation are released under the [MIT License](LICENSE), copyright The University of Texas at Dallas.
 
-The MIT License does not cover the CHARMM force-field files or material derived from them. The CHARMM36m files that `setup.sh` downloads and builds belong to the MacKerell laboratory and remain subject to their developers' terms, as do `par_GUI_template.prm` (CHARMM36 values re-typed to CGenFF atom names) and the CGenFF program output in `evivlp_cgenff_residues.rtf` and `TEMPO.str` (see "What is included"). No CHARMM or CGenFF topology or parameter file is part of this repository. The protein structures in the case studies and templates come from the RCSB Protein Data Bank.
+The MIT License does not cover the CHARMM force-field files or material derived from them. The CHARMM36m files that `setup.sh` downloads and builds belong to the MacKerell laboratory and remain subject to their developers' terms, as do `par_GUI_template.prm` (CHARMM36 values re-typed to CGenFF atom names) and the CGenFF program output in `evivlp_cgenff_residues.rtf` (see "What is included"). No CHARMM or CGenFF topology or parameter file is part of this repository. The protein structures in the case studies and templates come from the RCSB Protein Data Bank.
 
 ## Citation
 
-Paper forthcoming
+Until the article is published, please cite the archived release of this repository on Zenodo; `CITATION.cff` holds the citation details (GitHub shows them under "Cite this repository"). Please also cite CHARMM36m and CGenFF as described under "What is included".

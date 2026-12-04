@@ -103,7 +103,7 @@ IMPROPERS
 ! names atoms from the order they appear in the upload, so every re-run
 ! renumbers them and these names go stale. Do NOT edit them by hand - run
 !
-!     python3 map_override_atoms.py nad.str nitroxide_overrides.prm
+!     python3 map_override_atoms.py naa.str nitroxide_overrides.prm
 !
 ! after each CGenFF import. That script resolves each `role=` tag below from the
 ! residue's own BOND records and rewrites only the name column; the types,
