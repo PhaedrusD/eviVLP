@@ -55,3 +55,6 @@ chemical_modification/data/par_all36_cgenff_release_v4.6.prm
 
 # per-run output, rebuilt from par_GUI_template.prm by Run Renaming
 chemical_modification/data/par_GUI.prm
+
+# figure exports that can be regenerated (validation/hybrid_residue/plot_maps.py)
+validation/**/*.tif
