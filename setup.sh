@@ -107,9 +107,12 @@ if [ -z "$TOPPAR" ] && [ "$FF_COMPLETE" = 0 ]; then
 fi
 if [ -z "$TOPPAR" ]; then
     ok "force-field files already in the run folder (built from $(sed -n 1p "$RUN_DIR/charmm36_source.txt" 2>/dev/null | sed 's/.* from //'))"
-elif [ "$FF_COMPLETE" = 1 ] && python3 "$RUN_DIR/build_charmm36_files.py" --built-from "$TOPPAR" "$RUN_DIR"; then
+elif [ "$FF_COMPLETE" = 1 ] && python3 "$RUN_DIR/build_charmm36_files.py" --built-from "$TOPPAR" "$RUN_DIR" \
+                            && python3 "$RUN_DIR/build_cgenff_files.py" --residues-current "$RUN_DIR"; then
     ok "force-field files already built from $(basename "$TOPPAR")"
 else
+    # Reached for a new archive, and also when evivlp_cgenff_residues.rtf has
+    # changed since the template was built (the template embeds those residues).
     # The CGenFF topology template is a file you may edit; keep the previous one.
     [ -f "$RUN_DIR/top_all36_cgenff_CBD_template.rtf" ] && \
         cp "$RUN_DIR/top_all36_cgenff_CBD_template.rtf" "$RUN_DIR/top_all36_cgenff_CBD_template.rtf.previous"

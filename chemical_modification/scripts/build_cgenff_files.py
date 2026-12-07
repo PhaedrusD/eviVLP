@@ -178,6 +178,17 @@ def main():
             sys.exit("usage: build_cgenff_files.py --check <toppar archive or folder>")
         src = os.path.abspath(os.path.expanduser(sys.argv[2]))
         sys.exit(0 if os.path.exists(src) and find_inputs(src, quiet=True) else 1)
+    if sys.argv[1] == "--residues-current":
+        # exit 0 if the template in the run folder was built with the residue
+        # file that is there now (setup.sh rebuilds the template otherwise)
+        run = os.path.abspath(os.path.expanduser(sys.argv[2] if len(sys.argv) > 2 else "."))
+        try:
+            block = open(os.path.join(run, RESIDUES), encoding="utf-8").read().split("!---\n", 1)[1]
+            template = open(os.path.join(run, "top_all36_cgenff_CBD_template.rtf"),
+                            encoding="utf-8").read()
+        except (OSError, IndexError):
+            sys.exit(1)
+        sys.exit(0 if template.endswith(block + "END") else 1)
     source = os.path.abspath(os.path.expanduser(sys.argv[1]))
     if not os.path.exists(source):
         sys.exit(f"error: {source} does not exist")
@@ -198,7 +209,7 @@ def main():
         if sha(rtf) != TEMPLATE_SHA:
             sys.exit("error: the rebuilt topology does not match the validated "
                      "top_all36_cgenff_CBD_template.rtf")
-        note = "identical to the validated file"
+        note = "matches the shipped residue file"
     else:
         note = f"built with a locally edited {RESIDUES}"
     with open(os.path.join(run, "top_all36_cgenff_CBD_template.rtf"), "wb") as f:
