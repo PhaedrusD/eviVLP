@@ -84,6 +84,9 @@ private:
     void OnUploadNAAStr(wxCommandEvent& event);
     void OnDownloadNtrmMol2(wxCommandEvent& event);
     void OnSelectChargeOverride(wxCommandEvent& event);
+    void OnClearChargeOverride(wxCommandEvent& event);
+    void ClearChargeOverride(const wxString& why);   // forget the file and remove charge_overrides.prm
+    void ClearAtomSelections();                      // viewer selections and the six name fields
     void OnUploadNtrmStr(wxCommandEvent& event);
     bool MakeMol2(const wxString& pdb, const wxString& psf, const wxString& mol2);
     void SaveMol2Copy(const wxString& mol2);
@@ -137,7 +140,8 @@ enum {
     ID_DOWNLOAD_NTRM_MOL2 = 1030,
     ID_UPLOAD_NTRM_STR = 1031,
     ID_CLEAR_DELETED = 1018,
-    ID_APPLY_CHARGE_OVERRIDES = 1034
+    ID_APPLY_CHARGE_OVERRIDES = 1034,
+    ID_CLEAR_CHARGE_OVERRIDES = 1035
 };
 
 wxBEGIN_EVENT_TABLE(MyFrame, wxFrame)
@@ -153,6 +157,7 @@ wxBEGIN_EVENT_TABLE(MyFrame, wxFrame)
     EVT_BUTTON(ID_UPLOAD_NAA_STR, MyFrame::OnUploadNAAStr)
     EVT_BUTTON(ID_DOWNLOAD_NTRM_MOL2, MyFrame::OnDownloadNtrmMol2)
     EVT_BUTTON(ID_APPLY_CHARGE_OVERRIDES, MyFrame::OnSelectChargeOverride)
+    EVT_BUTTON(ID_CLEAR_CHARGE_OVERRIDES, MyFrame::OnClearChargeOverride)
     EVT_BUTTON(ID_UPLOAD_NTRM_STR, MyFrame::OnUploadNtrmStr)
     EVT_BUTTON(ID_CREATE_VIEW_CAPSID, MyFrame::OnCreateViewCapsid)
     EVT_BUTTON(ID_MINIMIZE_CAPSID, MyFrame::OnMinimizeCapsid)
@@ -605,8 +610,13 @@ wxPanel* MyFrame::CreateTopologyPanel(wxNotebook* notebook)
     chargeOverrideLabel->Wrap(500);
     wxButton* applyOverridesButton = new wxButton(panel, ID_APPLY_CHARGE_OVERRIDES,
         "Charge override file...");
+    wxButton* clearOverridesButton = new wxButton(panel, ID_CLEAR_CHARGE_OVERRIDES,
+        "Clear override file");
+    wxBoxSizer* overrideButtons = new wxBoxSizer(wxHORIZONTAL);
+    overrideButtons->Add(applyOverridesButton, 0, wxRIGHT, 8);
+    overrideButtons->Add(clearOverridesButton, 0);
     overrideBox->Add(chargeOverrideLabel, 0, wxALL, 5);
-    overrideBox->Add(applyOverridesButton, 0, wxALL, 5);
+    overrideBox->Add(overrideButtons, 0, wxALL, 5);
     notes->Add(overrideBox, 0, wxALL | wxEXPAND, 10);
     notes->AddStretchSpacer();
 
@@ -1041,6 +1051,49 @@ void MyFrame::OnUploadNAAStr(wxCommandEvent& event)
         wxMessageBox("No naa.str was imported.", "CGenFF import", wxOK | wxICON_INFORMATION);
 }
 
+// The override file belongs to one molecule. Forgetting it also removes the
+// copy named charge_overrides.prm: the minimization configs read that file
+// whenever it exists, so a copy left from an earlier job would put that
+// molecule's parameters into this one's run and into the packaged zip.
+void MyFrame::ClearChargeOverride(const wxString& why)
+{
+    bool had = !chargeOverrideFile.IsEmpty();
+    chargeOverrideFile.Clear();
+    bool removed = wxFileExists("charge_overrides.prm") && wxRemoveFile("charge_overrides.prm");
+    if (chargeOverrideLabel) {
+        chargeOverrideLabel->SetLabel("No charge override file selected.\n"
+            "Pick one only if CGenFF cannot type part of your molecule "
+            "(a radical, say). Applied during 'Create Novel Amino Acid'.");
+        chargeOverrideLabel->Wrap(500);
+        chargeOverrideLabel->GetParent()->Layout();
+    }
+    if (had || removed)
+        statusText->AppendText("Charge override file cleared (" + why + ")" +
+                               (removed ? "; charge_overrides.prm removed from the run folder" : "") +
+                               ". No overrides will be applied.\n");
+}
+
+void MyFrame::OnClearChargeOverride(wxCommandEvent& event)
+{
+    if (chargeOverrideFile.IsEmpty() && !wxFileExists("charge_overrides.prm")) {
+        statusText->AppendText("No charge override file is selected.\n");
+        return;
+    }
+    ClearChargeOverride("Clear override file");
+}
+
+void MyFrame::ClearAtomSelections()
+{
+    molViewer->ClearBondedSelections();
+    molViewer->ClearDeletedSelections();
+    bondedAtom1Text->SetValue("");
+    bondedAtom2Text->SetValue("");
+    bondedAtom3Text->SetValue("");
+    deletedAtom1Text->SetValue("");
+    deletedAtom2Text->SetValue("");
+    deletedAtom3Text->SetValue("");
+}
+
 void MyFrame::OnSelectAminoAcidAndPDB(wxCommandEvent& event)
 {
     int selection = aminoAcidChoice->GetSelection();
@@ -1053,6 +1106,12 @@ void MyFrame::OnSelectAminoAcidAndPDB(wxCommandEvent& event)
         wxString onePdbPath = "one.pdb";
         if (CopyFile(incomingPdbPath, onePdbPath)) {
             statusText->AppendText("Successfully copied " + incomingPdbPath + " to one.pdb\n");
+
+            // A new incoming molecule starts a new job: atom names picked for
+            // the previous molecule and its charge override file do not apply.
+            ClearAtomSelections();
+            statusText->AppendText("Atom selections on tab 2 cleared for the new molecule.\n");
+            ClearChargeOverride("new incoming molecule");
             
             wxString command = "obabel one.pdb -O one.mol2";
             statusText->AppendText("Running command: " + command + "\n");
@@ -1804,6 +1863,31 @@ void MyFrame::OnCreateTopology(wxCommandEvent& event)
             return;
         }
         statusText->AppendText("rename_atom_types_naa.py executed successfully.\n");
+
+        // The N-terminus residue carries the same molecule, so the override
+        // file applies to it as well (same position as for RESI NAA: after the
+        // rename, before the parameter steps). If the file does not fit this
+        // residue the run continues, with a warning, because one file cannot be
+        // made to fit two different sets of atom names.
+        if (!chargeOverrideFile.IsEmpty()) {
+            wxString ovrN = "python3 apply_charge_overrides.py ntrm_clean.str \"" +
+                            chargeOverrideFile + "\" --residue=NPC > charge_overrides_ntrm.log 2>&1";
+            statusText->AppendText("Running command: " + ovrN + "\n");
+            int ovrNResult = system(ovrN.mb_str());
+            ShowLogTail("charge_overrides_ntrm.log", 40);
+            if (ovrNResult != 0) {
+                statusText->AppendText("WARNING: the charge overrides were NOT applied to the N-terminus "
+                                       "residue (RESI NPC). It keeps CGenFF's types and charges for the "
+                                       "atoms the override file corrects in RESI NAA. See the log above.\n");
+                wxMessageBox("The charge overrides were applied to the modified lysine (RESI NAA) but "
+                             "could not be applied to the N-terminus residue (RESI NPC) - see the log "
+                             "in the status pane.\n\nThe run continues. The N-terminus residue keeps "
+                             "CGenFF's types and charges for those atoms.",
+                             "Overrides not applied to the N-terminus residue", wxOK | wxICON_WARNING);
+            } else {
+                statusText->AppendText("Charge overrides applied to ntrm_clean.str (RESI NPC).\n");
+            }
+        }
 
         wxString ntrmFixNaming = "python3 fix_atom_naming_pdb_ntrm.py";
         statusText->AppendText("Running command: " + ntrmFixNaming + "\n");

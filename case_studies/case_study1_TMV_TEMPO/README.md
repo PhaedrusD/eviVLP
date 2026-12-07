@@ -134,7 +134,10 @@ The GUI has four tabs, worked through left to right.
    `python3 map_override_atoms.py naa.str nitroxide_overrides.prm` there
    (add `--dry-run` to check what it would change). Then, on this tab, click
    **Charge override file...** and choose that `nitroxide_overrides.prm`. The
-   charges are applied when you click the next button.
+   charges are applied when you click the next button, to both `RESI NAA` and
+   the N-terminus residue `RESI NPC`, which carries the same molecule under
+   the same atom names. (**Clear override file** drops the selection; so does
+   selecting a new incoming molecule.)
 9. Click **Create Novel Amino Acid**. It builds `RESI NAA` and `RESI NPC`,
    inserts the cross-force-field parameters, and validates both
    internal-coordinate tables.

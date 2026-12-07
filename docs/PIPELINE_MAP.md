@@ -68,6 +68,7 @@ NAMD test (`naa_test.conf`) needs `par_all36m_prot.prm`, `par_GUI.prm`, `par_all
 | B10 | | `charge_fix_ntrm.py` (HX charge folded into C) | `ntrm.str`, `ntrm_clean.str` | `ntrm_clean.str` |
 | B10b | | `backbone_charges.py ntrm_clean.str` (as A9c) | `ntrm_clean.str` | `ntrm_clean.str` |
 | B11 | | `rename_atom_types_naa.py ntrm ntrm_clean.str` (map: N→NH1 CA→CT1 C→C O→O HA→HB1 CB→CT3 HB*→HA3 HN1→H) | `ntrm_clean.str` | `ntrm_clean.str` |
+| B11b | | `apply_charge_overrides.py ntrm_clean.str <file> --residue=NPC` (only when an override file is selected; a file that does not fit this residue gives a warning and the run continues) | `ntrm_clean.str` | `ntrm_clean.str` |
 | B12 | | `fix_atom_naming_pdb_ntrm.py` | `ntrm_clean.str`, `ntrm_clean.pdb` | `ntrm_clean.pdb` |
 | B13 | | `add_npc_params_to_prm.py` | `ntrm_clean.str` | cross-FF + drug lines into `par_GUI.prm` |
 | B14 | | `./IC_ntrm_NPC` | `ntrm_clean.str`, `ntrm_clean.pdb`, rtf | `RESI NPC` + IC table appended to rtf |
@@ -610,6 +611,17 @@ holds the test that found them and the comparison with CHARMM36m.
    pipeline, the gas-phase phi/psi map of the blocked dipeptide then agrees with
    CHARMM36m to 0.04-0.29 kcal/mol RMS in the region within 5 kcal/mol of the
    minimum; with CGenFF's backbone charges the figure was 0.6-2.0 kcal/mol.
+
+7. **Charge overrides reached only `RESI NAA`.** In a lysine job the N-terminus
+   residue carries the same molecule, but the override file was applied to
+   `nad.str` alone, so `RESI NPC` kept CGenFF's types and charges (for TEMPO,
+   the alkoxide oxygen and a net charge of 0 instead of +1). The file is now
+   applied to `ntrm_clean.str` as well (step B11b). There was also no way to
+   drop a selected override file, and `charge_overrides.prm`, which the
+   minimization configs read whenever it exists, stayed in the run folder for
+   later jobs. *Clear override file* forgets the selection and removes that copy;
+   *Select Incoming Drug* does the same and clears the atom selections of the
+   previous molecule.
 
 Items 3 and 4 mean a cysteine or tyrosine run had not been taken through NAMD
 since the protein-side retyping was introduced. **Both need an end-to-end run.**

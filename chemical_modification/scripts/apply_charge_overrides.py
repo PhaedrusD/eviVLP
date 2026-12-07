@@ -30,7 +30,11 @@ Re-running is safe: the script reads the current file, applies the same
 absolute values, and recomputes the balance from scratch, so two runs give an
 identical result.
 
-usage: python3 apply_charge_overrides.py <str_file> <override_file> [--dry-run]
+The same file can be applied to a second residue that carries the same
+molecule under the same atom names (the N-terminus residue of a lysine run,
+RESI NPC): --residue=NPC replaces the residue named in the file.
+
+usage: python3 apply_charge_overrides.py <str_file> <override_file> [--dry-run] [--residue=NAME]
 """
 import sys, re, os, shutil
 
@@ -79,6 +83,9 @@ def main():
         sys.exit(__doc__.strip().splitlines()[-1])
     str_file, ovr_file = args
     resi, target, overrides, balance = parse_overrides(ovr_file)
+    for a in sys.argv[1:]:
+        if a.startswith("--residue="):
+            resi = a.split("=", 1)[1]
     print(f"override file : {ovr_file}")
     print(f"residue       : {resi}" + (f"   target net charge {target:+.3f}" if target is not None else ""))
 
