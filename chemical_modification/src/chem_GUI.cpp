@@ -1620,6 +1620,18 @@ void MyFrame::OnCreateTopology(wxCommandEvent& event)
     }
     statusText->AppendText("charge_fix_naa.py executed successfully.\n");
 
+    // The backbone atoms keep CHARMM36 types and bonded terms; give them the
+    // CHARMM36 charges too (CGenFF's values describe the capped molecule, not a
+    // residue in a chain). The difference goes onto CB, so the net charge stays.
+    // After the cap fold above, before the overrides below.
+    wxString backboneNaa = "python3 backbone_charges.py nad.str";
+    statusText->AppendText("Running command: " + backboneNaa + "\n");
+    if (system(backboneNaa.mb_str()) != 0) {
+        statusText->AppendText("Error: backbone_charges.py failed (see terminal).\n");
+        return;
+    }
+    statusText->AppendText("Backbone charges of RESI NAA set to the CHARMM36 values.\n");
+
     wxString renameTypes = "python3 rename_atom_types_naa.py " + aminoAcidAbbrev + " nad.str";
     statusText->AppendText("Running command: " + renameTypes + "\n");
     int renameResult = system(renameTypes.mb_str());
@@ -1758,6 +1770,14 @@ void MyFrame::OnCreateTopology(wxCommandEvent& event)
             return;
         }
     statusText->AppendText("charge_fix_ntrm.py executed successfully.\n");
+
+        wxString backboneNtrm = "python3 backbone_charges.py ntrm_clean.str";
+        statusText->AppendText("Running command: " + backboneNtrm + "\n");
+        if (system(backboneNtrm.mb_str()) != 0) {
+            statusText->AppendText("Error: backbone_charges.py failed for the N-terminus residue (see terminal).\n");
+            return;
+        }
+        statusText->AppendText("Backbone charges of RESI NPC set to the CHARMM36 values.\n");
 
         wxString renameTypes = "python3 rename_atom_types_naa.py " + NtrmVariant() + " ntrm_clean.str";
         statusText->AppendText("Running command: " + renameTypes + "\n");

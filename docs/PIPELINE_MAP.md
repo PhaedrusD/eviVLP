@@ -43,6 +43,7 @@ the clean base and "Run Renaming" now resets `par_GUI.prm` from it.
 | A8 | Create topology | `noX.py` | `naa.pdb` | `nad.pdb` (cap atoms removed) |
 | A9 | | `noX_psf.py` | `naa.pdb`, `naa.str` | `nad.str` |
 | A9b | | `charge_fix_naa.py naa.str nad.str` (each cap's charge folded into the backbone atom it was bonded to; stops if the net charge does not match `naa.str`) | `naa.str`, `nad.str` | `nad.str` |
+| A9c | | `backbone_charges.py nad.str` (N, HN, CA, HA, C, O set to the CHARMM36 backbone charges; the difference goes onto CB, net charge unchanged) | `nad.str` | `nad.str` |
 | A10 | | `rename_atom_types_naa.py aa nad.str` | `nad.str` | `nad.str` (protein types → C36; redundant params dropped; permutations added) |
 | A11 | | `fix_atom_naming_pdb_naa.py` | `nad.str`, `nad.pdb` | `nad.pdb` (names from str, resname NAA, resid 1) |
 | A12 | | `./IC_naa` | `nad.str`, `nad.pdb`, rtf | `RESI NAA` + IC table appended to `top_all36_cgenff_CBD.rtf` |
@@ -65,6 +66,7 @@ NAMD test (`naa_test.conf`) needs `par_all36m_prot.prm`, `par_GUI.prm`, `par_all
 | B8 | Create topology | `noX_ntrm.py` | `ntrm_fixed.pdb` | `ntrm_clean.pdb` (HX removed) |
 | B9 | | `noX_psf_ntrm.py` (by **name**; aborts if pdb/str atoms disagree) | `ntrm_fixed.pdb`, `ntrm.str` | `ntrm_clean.str` |
 | B10 | | `charge_fix_ntrm.py` (HX charge folded into C) | `ntrm.str`, `ntrm_clean.str` | `ntrm_clean.str` |
+| B10b | | `backbone_charges.py ntrm_clean.str` (as A9c) | `ntrm_clean.str` | `ntrm_clean.str` |
 | B11 | | `rename_atom_types_naa.py ntrm ntrm_clean.str` (map: N→NH1 CA→CT1 C→C O→O HA→HB1 CB→CT3 HB*→HA3 HN1→H) | `ntrm_clean.str` | `ntrm_clean.str` |
 | B12 | | `fix_atom_naming_pdb_ntrm.py` | `ntrm_clean.str`, `ntrm_clean.pdb` | `ntrm_clean.pdb` |
 | B13 | | `add_npc_params_to_prm.py` | `ntrm_clean.str` | cross-FF + drug lines into `par_GUI.prm` |
@@ -594,6 +596,18 @@ holds the test that found them and the comparison with CHARMM36m.
    with the model for the selected VLP and stops if they differ; the status log
    names the particle when the model is staged; the case-study README selects the
    VLP type before step 4.
+
+6. **Backbone charges were CGenFF's charges for the capped molecule.** CGenFF sees
+   the residue with a formyl group on N and an amide on C (an aldehyde hydrogen on
+   C for the N-terminus model), so its charges for N, HN, CA, HA, C and O are not
+   those of a residue in a chain (C 0.43 and O -0.53 instead of 0.51 and -0.51;
+   for the N-terminus residue C 0.26 and O -0.39). The CHARMM36 backbone terms,
+   CMAP included, were fitted with the CHARMM36 charges. `backbone_charges.py`
+   (steps A9c, B10b) now sets the six backbone charges to the CHARMM36 values and
+   moves the difference onto CB. For unmodified Lys, Cys and Tyr passed through the
+   pipeline, the gas-phase phi/psi map of the blocked dipeptide then agrees with
+   CHARMM36m to 0.04-0.29 kcal/mol RMS in the region within 5 kcal/mol of the
+   minimum; with CGenFF's backbone charges the figure was 0.6-2.0 kcal/mol.
 
 Items 3 and 4 mean a cysteine or tyrosine run had not been taken through NAMD
 since the protein-side retyping was introduced. **Both need an end-to-end run.**
