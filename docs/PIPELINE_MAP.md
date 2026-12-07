@@ -555,6 +555,49 @@ therefore have been appended at end-of-file - after `NONBONDED`, and now after `
 scripts now stop at the first of `CMAP`, `NONBONDED`, `NBFIX`, `HBOND`, `END`. Only
 `DIHEDRALS` blocks have appeared so far, which is why this never bit.
 
+## The modified residue's backbone is the CHARMM36 backbone (fixed 2026-12-07)
+
+The design keeps CHARMM36 atom types on the protein side of the modified residue,
+so that the residue joins its neighbours with ordinary protein terms. Checking
+`RESI NAA` against `RESI LYS` of `top_all36_prot.rtf` showed that the residue as
+written fell short of that in several ways. All are fixed; `validation/hybrid_residue/`
+holds the test that found them and the comparison with CHARMM36m.
+
+1. **No CMAP term and no backbone impropers.** `IC_naa` wrote `BOND C +N` but not
+   the lines every CHARMM36 amino acid carries, so psfgen built the residue without
+   its phi/psi correction map and without the impropers at N and C (the PSF of the
+   TMV monomer had 156 CMAP terms for 158 residues, and no improper centred on the
+   modified residue's N or C). `IC_naa` now writes
+   `IMPR N -C CA H  C CA +N O` and `CMAP -C N CA C N CA C +N`; `IC_ntrm_NPC` writes
+   `IMPR C CA +N O` (residue 1 has no preceding residue, so no improper at N and no
+   CMAP, as for any N-terminal residue).
+2. **Side-chain hydrogens typed `HB2`.** `HB2` is the glycine alpha-hydrogen type.
+   CHARMM36 types the CH2 hydrogens of Lys, Cys and Tyr `HA2`. With `HB2` the
+   side-chain bonded terms were not in `par_all36m_prot.prm` and were filled from
+   CGenFF analogues instead. The rename map now uses `HA2`.
+3. **Amide hydrogen of Cys and Tyr left as a CGenFF type.** The lysine reference
+   residue names it `H`, the cysteine and tyrosine reference residues `HN`, and the
+   rename map only knew `H`. For Cys and Tyr it kept type `HGP1`, for which the
+   angle to the previous residue's carbonyl carbon (`C NH1 HGP1`) has no parameters
+   anywhere: NAMD would stop on it. The map now covers both names, and `IC_naa`
+   uses whichever name the residue has in its backbone IC and IMPR lines.
+4. **`RESI CYE` named its sulfur `S` in two BOND lines** (`BOND CB S`, `BOND S HG1`)
+   while the atom is `SG`, so psfgen could not make those bonds. Corrected in
+   `evivlp_cgenff_residues.rtf` (and one IMPR of `RESI BBQ` that named the cap
+   hydrogen `H8` instead of `HX`); the two hashes in `build_cgenff_files.py` were
+   updated to the corrected files.
+5. **N-terminus model could be the wrong particle's.** The model for residue 1
+   (Ala for Qbeta, Ser for TMV) is taken from the VLP type on tab 4 at the moment
+   the incoming molecule is oriented on tab 2. Selecting TMV only on reaching tab 4,
+   as the case-study instructions said, built the TMV capsid with the alanine
+   model at residue 1. *1. Build Modified Monomer(s)* now compares `ntrm_ref.pdb`
+   with the model for the selected VLP and stops if they differ; the status log
+   names the particle when the model is staged; the case-study README selects the
+   VLP type before step 4.
+
+Items 3 and 4 mean a cysteine or tyrosine run had not been taken through NAMD
+since the protein-side retyping was introduced. **Both need an end-to-end run.**
+
 ## Still open
 
 * Re-run CGenFF for the current drug: `ntrm.str` in `GUI/` is from the May molecule, `one.pdb` from June.

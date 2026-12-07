@@ -11,6 +11,8 @@
 #include <fstream>
 #include <sstream>
 #include <iostream>
+#include <iterator>
+#include <string>
 #include <wx/zipstrm.h>
 #include <wx/wfstream.h>
 #include <wx/stdpaths.h>
@@ -1210,6 +1212,9 @@ bool MyFrame::StageNtrmReference()
         return false;
     }
     statusText->AppendText("N-terminus model: " + src + " -> ntrm_ref.pdb, RESI " + resi + "\n");
+    statusText->AppendText(wxString("  This is residue 1 of ") + (tmv ? "TMV" : "Qbeta") +
+                           ", taken from the VLP type on tab 4. To build the other\n"
+                           "  particle, select it on tab 4 first and then repeat this step.\n");
     statusText->AppendText("  Assumes a FREE (unacetylated) N-terminal alpha-amine, as expected for\n"
                            "  recombinant expression in E. coli, which lacks the eukaryotic NatA/NatB/NatC\n"
                            "  N-terminal acetyltransferases. A capsid from a native plant/eukaryotic source\n"
@@ -1241,6 +1246,16 @@ void MyFrame::LaunchViewer(const wxString& command, const wxString& what)
     statusText->AppendText(what + " opened in VMD. The GUI stays usable while VMD is open: carry on "
                            "with the next step whenever you like, and close VMD with File > Quit "
                            "when you have finished looking.\n\n");
+}
+
+// True when two files exist and hold the same bytes.
+static bool SameFileContents(const wxString& a, const wxString& b)
+{
+    std::ifstream fa(a.mb_str(), std::ios::binary), fb(b.mb_str(), std::ios::binary);
+    if (!fa.is_open() || !fb.is_open()) return false;
+    std::string sa((std::istreambuf_iterator<char>(fa)), std::istreambuf_iterator<char>());
+    std::string sb((std::istreambuf_iterator<char>(fb)), std::istreambuf_iterator<char>());
+    return sa == sb;
 }
 
 // True when topology file `rtf` defines "RESI <name>" (a RESI line, not PRES).
@@ -1896,6 +1911,28 @@ bool MyFrame::BuildMonomers()
             wxMessageBox("The topology file does not contain RESI " + wxJoin(missing, '/') +
                          ".\nRun 'Create Novel Amino Acid' first.", "Topology incomplete",
                          wxOK | wxICON_ERROR);
+            return false;
+        }
+    }
+
+    // RESI NPC is built on a model of residue 1: alanine for Qbeta, serine for
+    // TMV. The model is chosen from the VLP type when the incoming molecule is
+    // oriented and the patch is made. If the VLP type was changed after that,
+    // the capsid would get the other particle's residue 1, so stop here.
+    if (selectedAminoAcid == "Lysine" && wxFileExists("ntrm_ref.pdb")) {
+        const wxString want = tmv ? "BBS_TMV.pdb" : "BBS_QB.pdb";
+        if (wxFileExists(want) && !SameFileContents("ntrm_ref.pdb", want)) {
+            const wxString now = tmv ? "TMV" : "Qbeta";
+            const wxString was = tmv ? "Qbeta (residue 1 = alanine)" : "TMV (residue 1 = serine)";
+            statusText->AppendText("Error: the N-terminus residue (RESI NPC) was prepared for " + was +
+                                   ", but the VLP type is now " + now + ". With " + now +
+                                   " selected, repeat 'Process and Orient Drug', 'Process Patch "
+                                   "Maker', the two CGenFF submissions and 'Create Novel Amino "
+                                   "Acid', then build the monomer.\n");
+            wxMessageBox("The N-terminus residue was prepared for " + was + ", but the VLP type is now " +
+                         now + ".\n\nKeep " + now + " selected and repeat the steps from 'Process and "
+                         "Orient Drug' (tab 2) through 'Create Novel Amino Acid' (tab 3).",
+                         "N-terminus residue does not match the VLP type", wxOK | wxICON_ERROR);
             return false;
         }
     }

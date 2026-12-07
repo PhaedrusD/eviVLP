@@ -40,10 +40,12 @@ RTF_SHA = "e65b135e6fe721a77f89e097318ede9e33d3af19cfb9599788d99ce489f4f81e"
 PRM_SHA = "a648bec684712a56fc64262a6be14613989eb9f2ada9f60223036a9bc6f984cd"
 RTF_NAMES = ("top_all36_cgenff.rtf", "top_all36_cgenff_v4.6.rtf")
 PRM_NAMES = ("par_all36_cgenff.prm", "par_all36_cgenff_v4.6.prm")
-# top_all36_cgenff_CBD_template.rtf exactly as validated with eviVLP, and the
-# shipped residue file it is built from
-TEMPLATE_SHA = "cf08b3e7341969cb10983f63d7c1865b9af53e01d9c1ad25cb0bc20ff47b6259"
-RESIDUES_SHA = "8ac232e80df904f01627a7f704001493a2d0fa8b53370ddb3aff14884ef282e5"
+# top_all36_cgenff_CBD_template.rtf as built from the shipped residue file, and
+# that residue file. (2026-12-07: in the residue file, two BOND lines of RESI
+# CYE named the sulfur "S" instead of "SG", and one IMPR line of RESI BBQ named
+# the cap hydrogen "H8" instead of "HX"; both hashes were updated with the fix.)
+TEMPLATE_SHA = "84b8ba08a86afe8b6089a093bf5b26083c85532903299f298bf483dc209e1cec"
+RESIDUES_SHA = "9b50f49bc7631466ba812b9f6c52845dd8f01ef5abb54b004d73f2782b2a4473"
 
 RESIDUES = "evivlp_cgenff_residues.rtf"
 

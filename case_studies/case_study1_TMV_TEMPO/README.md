@@ -97,6 +97,14 @@ The GUI has four tabs, worked through left to right.
    GUI extracts `one.str` and verifies it against `one.mol2`. Then click
    **Run Renaming**.
 
+**Tab 4, Capsid Operations (one setting, before continuing)**
+
+Select **TMV** as the VLP type now. A lysine run also builds the N-terminus
+residue, and the model for residue 1 (serine for TMV, alanine for Qβ) is taken
+from this setting when the incoming molecule is oriented in step 5. If the
+setting is changed later, **1. Build Modified Monomer(s)** stops and asks for
+steps 5 to 9 to be repeated.
+
 **Tab 2, Atom Configuration**
 
 4. Select the junction atoms in the viewer:
@@ -138,7 +146,7 @@ The GUI has four tabs, worked through left to right.
 
 **Tab 4, Capsid Operations**
 
-10. Select **TMV** as the VLP type.
+10. Check that the VLP type still reads **TMV** (selected before step 4).
 11. Click **1. Build Modified Monomer(s)**.
 12. Click **2. Minimize Monomer (protein fixed)**. This step is optional: the
     GUI assembles the rod without it. For this site, though, the whole lysine

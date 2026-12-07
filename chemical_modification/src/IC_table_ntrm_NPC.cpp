@@ -402,8 +402,12 @@ void insertTopologyInfo(const string& pdbFilename, const vector<ResidueInfo>& to
         tempFile << info.line << endl;  // Write topology information line by line
     }
 
-    // Add the required BOND line
+    // Link to the next residue, and the backbone improper at the carbonyl
+    // carbon that every CHARMM36 amino acid carries. This residue is the
+    // first of its chain, so it has no preceding residue: no improper at N
+    // and no phi/psi correction map (CMAP), as for any N-terminal residue.
     tempFile << "BOND C    +N" << endl;
+    tempFile << "IMPR C CA +N O" << endl;
 
     vector<vector<int> > adj = buildAdjacency(topologyInfo, atoms, numAtoms);
 

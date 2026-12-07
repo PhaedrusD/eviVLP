@@ -79,6 +79,9 @@ def c36_has(c36, section, types):
 # These define which atoms are protein-side and their target types.
 # ============================================================
 
+# Side-chain CH2 hydrogens are typed HA2, as in RESI LYS/CYS/TYR of
+# top_all36_prot.rtf. (HB2 is the glycine alpha-hydrogen type; using it here
+# left the side-chain bonded terms to be filled from CGenFF analogues.)
 AMINO_ACID_MAPS = {
     'lys': {
         # Backbone
@@ -87,6 +90,7 @@ AMINO_ACID_MAPS = {
         'C':   'C',
         'O':   'O',
         'H':   'H',    # backbone amide H: CHARMM36 TYPE is H (HN is only the atom name)
+        'HN':  'H',    # same atom under the name the cysteine/tyrosine reference residues use
         'HA':  'HB1',
         # Side chain
         'CB':  'CT2',
@@ -95,14 +99,14 @@ AMINO_ACID_MAPS = {
         'CE':  'CT2',
         'NZ':  'NH1',  # acylated NZ = secondary amide N, as in CHARMM36 ALY (acetyl-lysine)
         'HZ':  'H',
-        'HB1': 'HB2',
-        'HB2': 'HB2',
-        'HG1': 'HB2',
-        'HG2': 'HB2',
-        'HD1': 'HB2',
-        'HD2': 'HB2',
-        'HE1': 'HB2',
-        'HE2': 'HB2',
+        'HB1': 'HA2',
+        'HB2': 'HA2',
+        'HG1': 'HA2',
+        'HG2': 'HA2',
+        'HD1': 'HA2',
+        'HD2': 'HA2',
+        'HE1': 'HA2',
+        'HE2': 'HA2',
         # Cap atoms (removed by noX, but included for completeness)
         'CX':  'C',
         'OX':  'O',
@@ -117,12 +121,13 @@ AMINO_ACID_MAPS = {
         'C':   'C',
         'O':   'O',
         'H':   'H',    # backbone amide H: CHARMM36 TYPE is H (HN is only the atom name)
+        'HN':  'H',    # same atom under the name the cysteine/tyrosine reference residues use
         'HA':  'HB1',
         # Side chain
         'CB':  'CT2',
         'SG':  'S',
-        'HB1': 'HB2',
-        'HB2': 'HB2',
+        'HB1': 'HA2',
+        'HB2': 'HA2',
         # Cap atoms
         'CX':  'C',
         'OX':  'O',
@@ -137,6 +142,7 @@ AMINO_ACID_MAPS = {
         'C':   'C',
         'O':   'O',
         'H':   'H',    # backbone amide H: CHARMM36 TYPE is H (HN is only the atom name)
+        'HN':  'H',    # same atom under the name the cysteine/tyrosine reference residues use
         'HA':  'HB1',
         # Side chain
         'CB':  'CT2',
@@ -147,8 +153,8 @@ AMINO_ACID_MAPS = {
         'CE2': 'CA',
         'CZ':  'CA',
         'OH':  'OH1',
-        'HB1': 'HB2',
-        'HB2': 'HB2',
+        'HB1': 'HA2',
+        'HB2': 'HA2',
         'HD1': 'HP',
         'HD2': 'HP',
         'HE1': 'HP',

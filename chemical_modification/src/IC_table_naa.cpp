@@ -188,6 +188,16 @@ static string trimName(const string& s) {
     return s.substr(a, b - a + 1);
 }
 
+// Name of the backbone amide hydrogen in this residue. The lysine reference
+// residue calls it H; the cysteine and tyrosine reference residues call it HN.
+// The backbone IC line and the backbone improper must use the name that is
+// actually present, or psfgen silently drops them.
+static string amideHydrogenName(const Atom atoms[], int numAtoms) {
+    for (int i = 0; i < numAtoms; ++i)
+        if (trimName(atoms[i].type) == "HN") return "HN";
+    return "H";
+}
+
 // Build an adjacency list from the RESI block's BOND/DOUBLE/TRIPLE lines.
 // An internal coordinate is only well conditioned when its four atoms form a
 // genuine bonded path A-B-C-D. The previous version accepted any quadruple
@@ -374,7 +384,9 @@ void writeInternalCoordinateTable(const Atom atoms[], int numAtoms, std::ostream
         std::cout << "IC table: " << linear << " entries for linear groups" << std::endl;
 
     // Add an additional line at the end
-    out << "IC -C   CA   *N   H     1.3482 123.5700  180.0000 115.1100  0.9988" << std::endl;
+    const string amideH = amideHydrogenName(atoms, numAtoms);
+    out << "IC -C   CA   *N   " << amideH << string(6 - amideH.size(), ' ')
+        << "1.3482 123.5700  180.0000 115.1100  0.9988" << std::endl;
     out << "IC -C   N    CA   C     1.3482 123.5700  180.0000 107.2900  1.5187" << std::endl;
     out << "IC N    CA   C    +N    1.4504 107.2900  180.0000 117.2700  1.3478" << std::endl;
     out << "IC +N   CA   *C   O     1.3478 117.2700  180.0000 120.7900  1.2277" << std::endl;
@@ -402,8 +414,15 @@ void insertTopologyInfo(const string& pdbFilename, const vector<ResidueInfo>& to
         tempFile << info.line << endl;  // Write topology information line by line
     }
 
-    // Add the required BOND line
+    // Link to the next residue, and the backbone terms every CHARMM36 amino
+    // acid carries (compare RESI LYS in top_all36_prot.rtf): the two backbone
+    // impropers and the phi/psi correction map (CMAP). Without these lines
+    // psfgen builds the residue with no CMAP term and no backbone impropers.
+    // The amide hydrogen is named H or HN, depending on the reference residue.
     tempFile << "BOND C    +N" << endl;
+    tempFile << "IMPR N -C CA " << amideHydrogenName(atoms, numAtoms)
+             << "  C CA +N O" << endl;
+    tempFile << "CMAP -C  N  CA  C   N  CA  C  +N" << endl;
 
     vector<vector<int> > adj = buildAdjacency(topologyInfo, atoms, numAtoms);
 
