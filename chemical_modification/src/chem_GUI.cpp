@@ -38,7 +38,8 @@ private:
     wxString strFilePath;
     wxTextCtrl* statusText;
     wxChoice* aminoAcidChoice;
-    wxChoice* vlpTypeChoice;
+    wxChoice* vlpTypeChoice;         // on tab 1: it decides the N-terminus model, so it is chosen first
+    wxStaticText* vlpTypeLabel = nullptr;   // tab 4 shows the choice, read-only
     
     // Text controls for bonded and deleted atoms
     wxTextCtrl* bondedAtom1Text;
@@ -253,7 +254,7 @@ MyFrame::MyFrame(const wxString& title)
     
     notebook->AddPage(setupPanel, "1. Initial Setup", true);
     notebook->AddPage(atomConfigPanel, "2. Atom Configuration", false);
-    notebook->AddPage(topologyPanel, "3. Topology & Patch", false);
+    notebook->AddPage(topologyPanel, "3. Topology && Patch", false);
     notebook->AddPage(capsidPanel, "4. Capsid Operations", false);
     
     statusText = new wxTextCtrl(this, wxID_ANY, "Status Log:\n", 
@@ -314,6 +315,22 @@ wxPanel* MyFrame::CreateSetupPanel(wxNotebook* notebook)
     
     sizer->AddSpacer(10);
     
+    // VLP type. Chosen here, before anything is built: a lysine run also builds
+    // the N-terminus residue, whose model (alanine for Qbeta, serine for TMV) is
+    // taken from this setting when the incoming molecule is oriented on tab 2.
+    wxStaticBoxSizer* vlpBox = new wxStaticBoxSizer(wxVERTICAL, panel, "VLP Type Selection");
+    wxString vlpTypes[] = {"Qbeta", "TMV"};
+    vlpTypeChoice = new wxChoice(panel, wxID_ANY, wxDefaultPosition, wxDefaultSize, 2, vlpTypes);
+    vlpTypeChoice->SetSelection(0);
+    vlpBox->Add(vlpTypeChoice, 0, wxALL | wxEXPAND, 5);
+    sizer->Add(vlpBox, 0, wxALL | wxEXPAND, 10);
+    vlpTypeChoice->Bind(wxEVT_CHOICE, [this](wxCommandEvent& e) {
+        if (vlpTypeLabel)
+            vlpTypeLabel->SetLabel("VLP type: " + vlpTypeChoice->GetStringSelection() +
+                                   "  (set on tab 1, Initial Setup)");
+        e.Skip();
+    });
+
     // Amino acid selection section
     wxStaticBoxSizer* aminoAcidBox = new wxStaticBoxSizer(wxVERTICAL, panel, "Amino Acid Selection");
     wxString aminoAcids[] = {"Lysine", "Cysteine", "Tyrosine"};
@@ -607,12 +624,11 @@ wxPanel* MyFrame::CreateCapsidPanel(wxNotebook* notebook)
     
     sizer->AddSpacer(10);
     
-    wxStaticBoxSizer* vlpBox = new wxStaticBoxSizer(wxVERTICAL, panel, "VLP Type Selection");
-    wxString vlpTypes[] = {"Qbeta", "TMV"};
-    vlpTypeChoice = new wxChoice(panel, wxID_ANY, wxDefaultPosition, wxDefaultSize, 2, vlpTypes);
-    vlpTypeChoice->SetSelection(0);
-    vlpBox->Add(vlpTypeChoice, 0, wxALL | wxEXPAND, 5);
-    sizer->Add(vlpBox, 0, wxALL | wxEXPAND, 10);
+    // The VLP type is chosen on tab 1; show it here so it is in view when the
+    // capsid is built.
+    vlpTypeLabel = new wxStaticText(panel, wxID_ANY,
+        "VLP type: " + vlpTypeChoice->GetStringSelection() + "  (set on tab 1, Initial Setup)");
+    sizer->Add(vlpTypeLabel, 0, wxALL | wxEXPAND, 10);
     
     wxStaticBoxSizer* capsidBox = new wxStaticBoxSizer(wxVERTICAL, panel, "Capsid Operations");
     wxButton* buildMonomerButton = new wxButton(panel, ID_BUILD_MONOMER, "1. Build Modified Monomer(s)");
@@ -1213,8 +1229,8 @@ bool MyFrame::StageNtrmReference()
     }
     statusText->AppendText("N-terminus model: " + src + " -> ntrm_ref.pdb, RESI " + resi + "\n");
     statusText->AppendText(wxString("  This is residue 1 of ") + (tmv ? "TMV" : "Qbeta") +
-                           ", taken from the VLP type on tab 4. To build the other\n"
-                           "  particle, select it on tab 4 first and then repeat this step.\n");
+                           ", taken from the VLP type on tab 1. To build the other\n"
+                           "  particle, select it on tab 1 and then repeat this step.\n");
     statusText->AppendText("  Assumes a FREE (unacetylated) N-terminal alpha-amine, as expected for\n"
                            "  recombinant expression in E. coli, which lacks the eukaryotic NatA/NatB/NatC\n"
                            "  N-terminal acetyltransferases. A capsid from a native plant/eukaryotic source\n"

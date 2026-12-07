@@ -88,7 +88,10 @@ The GUI has four tabs, worked through left to right.
 
 **Tab 1, Initial Setup**
 
-1. Select **Lysine** as the amino acid.
+1. Select **TMV** as the VLP type and **Lysine** as the amino acid. The VLP
+   type is chosen first because a lysine run also builds the N-terminus
+   residue, and the model for residue 1 (serine for TMV, alanine for Qβ)
+   follows it.
 2. Click **Select Incoming Drug** and choose `TEMPO.pdb`; the GUI converts it
    to `one.mol2`. Click **Download one.mol2** and upload that file to CGenFF,
    after clicking **Copy Existing Params** on the CGenFF page (do this for
@@ -96,14 +99,6 @@ The GUI has four tabs, worked through left to right.
 3. Click **Import CGenFF result (zip/str)** and choose the returned zip; the
    GUI extracts `one.str` and verifies it against `one.mol2`. Then click
    **Run Renaming**.
-
-**Tab 4, Capsid Operations (one setting, before continuing)**
-
-Select **TMV** as the VLP type now. A lysine run also builds the N-terminus
-residue, and the model for residue 1 (serine for TMV, alanine for Qβ) is taken
-from this setting when the incoming molecule is oriented in step 5. If the
-setting is changed later, **1. Build Modified Monomer(s)** stops and asks for
-steps 5 to 9 to be repeated.
 
 **Tab 2, Atom Configuration**
 
@@ -146,7 +141,9 @@ steps 5 to 9 to be repeated.
 
 **Tab 4, Capsid Operations**
 
-10. Check that the VLP type still reads **TMV** (selected before step 4).
+10. The tab shows the VLP type chosen in step 1; it should read **TMV**. (If
+    the VLP type on tab 1 is changed after step 5, the next button stops and
+    asks for steps 5 to 9 to be repeated.)
 11. Click **1. Build Modified Monomer(s)**.
 12. Click **2. Minimize Monomer (protein fixed)**. This step is optional: the
     GUI assembles the rod without it. For this site, though, the whole lysine

@@ -589,13 +589,15 @@ holds the test that found them and the comparison with CHARMM36m.
    hydrogen `H8` instead of `HX`); the two hashes in `build_cgenff_files.py` were
    updated to the corrected files.
 5. **N-terminus model could be the wrong particle's.** The model for residue 1
-   (Ala for Qbeta, Ser for TMV) is taken from the VLP type on tab 4 at the moment
-   the incoming molecule is oriented on tab 2. Selecting TMV only on reaching tab 4,
+   (Ala for Qbeta, Ser for TMV) is taken from the VLP type at the moment the
+   incoming molecule is oriented on tab 2, and the VLP selector used to sit on
+   tab 4. Selecting TMV only on reaching tab 4,
    as the case-study instructions said, built the TMV capsid with the alanine
-   model at residue 1. *1. Build Modified Monomer(s)* now compares `ntrm_ref.pdb`
-   with the model for the selected VLP and stops if they differ; the status log
-   names the particle when the model is staged; the case-study README selects the
-   VLP type before step 4.
+   model at residue 1. The VLP selector is now on tab 1 (*Initial Setup*), and
+   tab 4 shows the choice as text. *1. Build Modified Monomer(s)* still compares
+   `ntrm_ref.pdb` with the model for the selected VLP and stops if they differ,
+   in case the selection is changed part-way; the status log names the particle
+   when the model is staged.
 
 6. **Backbone charges were CGenFF's charges for the capped molecule.** CGenFF sees
    the residue with a formyl group on N and an amide on C (an aldehyde hydrogen on
