@@ -22,7 +22,7 @@ const double RNMX = 1.0 - EPS;
 int idum = -873; 
 
 const double sphereCenter[3] = {73.88699, 0.0, 0.0}; // Center of the sphere
-const double sphereRadius = 122.0;                  // Radius of the sphere
+double sphereRadius = 122.0;                        // Radius of the sphere (default; see readPlacementSettings)
 
 #define MBIG 1000000000
 #define MSEED 161803398
@@ -475,9 +475,56 @@ void calculateAndWriteRotationMatrix(const string& originalFile, const string& t
     }
 }
 
+
+// Optional settings file, written by the GUI ("Advanced placement settings")
+// or by hand. One "name value" pair per line; lines starting with # are
+// ignored. Any setting left out keeps its default, so with no file the search
+// runs exactly as published. Returns false, with a message, on a bad line.
+//
+//   seed              integer; the sign is ignored            default -873
+//   cutoff            steric cutoff in Angstrom, > 0          default 0.50
+//   max_orientations  scored orientations before giving up    default 100
+//   boundary_radius   Angstrom, > 0                           default 122.0 (sphere)
+bool readPlacementSettings(const std::string& filename, int& seed, double& cutoff,
+                           int& maxOrientations, double& boundaryRadius) {
+    ifstream in(filename);
+    if (!in.is_open()) return true;                 // no file: defaults
+    std::string line;
+    int lineNo = 0;
+    while (getline(in, line)) {
+        ++lineNo;
+        std::istringstream words(line);
+        std::string name;
+        if (!(words >> name) || name[0] == '#') continue;
+        double value;
+        std::string extra;
+        if (!(words >> value) || (words >> extra)) {
+            cerr << filename << " line " << lineNo << ": expected '" << name << " <number>'" << endl;
+            return false;
+        }
+        if (name == "seed") {
+            seed = static_cast<int>(value);
+        } else if (name == "cutoff" && value > 0.0) {
+            cutoff = value;
+        } else if (name == "max_orientations" && value >= 1.0) {
+            maxOrientations = static_cast<int>(value);
+        } else if (name == "boundary_radius" && value > 0.0) {
+            boundaryRadius = value;
+        } else {
+            cerr << filename << " line " << lineNo << ": '" << line << "' is not a valid setting "
+                 << "(seed, cutoff > 0, max_orientations >= 1, boundary_radius > 0)" << endl;
+            return false;
+        }
+    }
+    return true;
+}
+
 int main () {
-    const double mindist_threshold = 0.50; // Threshold for minimum distance
-    const int maxDistanceChecks = 100; // Maximum number of distance checks
+    double mindist_threshold = 0.50; // Steric cutoff (default)
+    int maxDistanceChecks = 100; // Maximum number of scored orientations (default)
+    if (!readPlacementSettings("placement_settings.txt", idum, mindist_threshold, maxDistanceChecks, sphereRadius)) return 1;
+    cout << "Placement settings: seed " << idum << ", cutoff " << mindist_threshold << " A, at most "
+         << maxDistanceChecks << " scored orientations, boundary radius " << sphereRadius << " A" << endl;
     const int topConfigsToSave = 5; // Number of best configurations to save
     bool sphereRejectSaved = false;
     int failureImageCount = 0;

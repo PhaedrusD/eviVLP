@@ -124,6 +124,12 @@ private:
     wxComboBox* vlpComboBox;
     wxButton* selectProteinBtn;
     wxButton* processPDBBtn;
+    // Advanced placement settings; the defaults reproduce the published search
+    wxTextCtrl* seedCtrl;
+    wxTextCtrl* cutoffCtrl;
+    wxTextCtrl* maxOrientCtrl;
+    wxTextCtrl* radiusCtrl;
+    wxButton* defaultsBtn;
     // Panel 2 controls
     wxComboBox* selectNumberCombo;
     wxButton* selectNumberBtn;
@@ -135,6 +141,9 @@ private:
     void OnSelectVLP(wxCommandEvent& event);
     void OnSelectProtein(wxCommandEvent& event);
     void OnProcessPDB(wxCommandEvent& event);
+    void OnPlacementDefaults(wxCommandEvent& event);
+    void SetPlacementDefaults();
+    bool WritePlacementSettings();
     void OnSelectNumber(wxCommandEvent& event);
     void OnDisplayPDB(wxCommandEvent& event);
     void OnMinimizeFusion(wxCommandEvent& event);
@@ -164,7 +173,7 @@ bool MyApp::OnInit() {
 }
 
 MyFrame::MyFrame(const wxString& title)
-    : wxFrame(NULL, wxID_ANY, title, wxDefaultPosition, wxSize(400, 440)) {
+    : wxFrame(NULL, wxID_ANY, title, wxDefaultPosition, wxSize(400, 480)) {
 
     vmdCmd = FindVmd();
     namdCmd = FindNamd();
@@ -191,8 +200,24 @@ MyFrame::MyFrame(const wxString& title)
         // Process PDB button
     processPDBBtn = new wxButton(panel1, wxID_ANY, "Process PDB",
                                  wxPoint(50, 135), wxSize(200, 30));
+
+    // Advanced placement settings. 'Process PDB' writes them to
+    // placement_settings.txt, which the placement program reads. The values
+    // shown at start-up are the ones the published results were made with.
+    new wxStaticText(panel1, wxID_ANY, "Advanced placement settings", wxPoint(50, 185));
+    new wxStaticText(panel1, wxID_ANY, "Random seed", wxPoint(50, 214));
+    seedCtrl = new wxTextCtrl(panel1, wxID_ANY, "", wxPoint(240, 210), wxSize(100, 24));
+    new wxStaticText(panel1, wxID_ANY, "Steric cutoff (A)", wxPoint(50, 244));
+    cutoffCtrl = new wxTextCtrl(panel1, wxID_ANY, "", wxPoint(240, 240), wxSize(100, 24));
+    new wxStaticText(panel1, wxID_ANY, "Scored orientations (max)", wxPoint(50, 274));
+    maxOrientCtrl = new wxTextCtrl(panel1, wxID_ANY, "", wxPoint(240, 270), wxSize(100, 24));
+    new wxStaticText(panel1, wxID_ANY, "Boundary radius (A)", wxPoint(50, 304));
+    radiusCtrl = new wxTextCtrl(panel1, wxID_ANY, "", wxPoint(240, 300), wxSize(100, 24));
+    defaultsBtn = new wxButton(panel1, wxID_ANY, "Restore defaults",
+                               wxPoint(50, 338), wxSize(200, 30));
+    SetPlacementDefaults();
     // Add panel to notebook
-    notebook->AddPage(panel1, "VLP & Protein Selection");
+    notebook->AddPage(panel1, "VLP && Protein Selection");
 
     // ===== PANEL 2: Processing Options =====
     wxPanel* panel2 = new wxPanel(notebook, wxID_ANY);
@@ -232,6 +257,7 @@ MyFrame::MyFrame(const wxString& title)
     vlpComboBox->Bind(wxEVT_COMBOBOX, &MyFrame::OnSelectVLP, this);
     selectProteinBtn->Bind(wxEVT_BUTTON, &MyFrame::OnSelectProtein, this);
     processPDBBtn->Bind(wxEVT_BUTTON, &MyFrame::OnProcessPDB, this);
+    defaultsBtn->Bind(wxEVT_BUTTON, &MyFrame::OnPlacementDefaults, this);
     selectNumberBtn->Bind(wxEVT_BUTTON, &MyFrame::OnSelectNumber, this);
     displayPDBBtn->Bind(wxEVT_BUTTON, &MyFrame::OnDisplayPDB, this);
     minimizeBtn->Bind(wxEVT_BUTTON, &MyFrame::OnMinimizeFusion, this);
@@ -326,7 +352,57 @@ bool MyFrame::LaunchViewer(const wxString& coordinates) {
 
 void MyFrame::OnSelectVLP(wxCommandEvent& event) {
     selectedVLP = vlpComboBox->GetStringSelection();
+    // The boundary differs per VLP: a sphere of radius 122 A for the Qbeta
+    // capsid, a cylinder of radius 76 A for the TMV rod.
+    radiusCtrl->SetValue(selectedVLP == "TMV" ? "76.0" : "122.0");
     wxMessageBox("Selected VLP: " + selectedVLP);
+}
+
+// The values the placement programs use when no settings file is present.
+void MyFrame::SetPlacementDefaults() {
+    seedCtrl->SetValue("-873");
+    cutoffCtrl->SetValue("0.50");
+    maxOrientCtrl->SetValue("100");
+    radiusCtrl->SetValue(selectedVLP == "TMV" ? "76.0" : "122.0");
+}
+
+void MyFrame::OnPlacementDefaults(wxCommandEvent& event) {
+    SetPlacementDefaults();
+}
+
+// Check the four settings and write placement_settings.txt for the placement
+// program. Returns false, with a message, if a value cannot be used.
+bool MyFrame::WritePlacementSettings() {
+    long seed = 0, maxOrient = 0;
+    double cutoff = 0.0, radius = 0.0;
+    wxString problem;
+    if (!seedCtrl->GetValue().Trim().Trim(false).ToLong(&seed))
+        problem = "Random seed must be a whole number.";
+    else if (!cutoffCtrl->GetValue().Trim().Trim(false).ToCDouble(&cutoff) || cutoff <= 0.0)
+        problem = "Steric cutoff must be a number greater than 0.";
+    else if (!maxOrientCtrl->GetValue().Trim().Trim(false).ToLong(&maxOrient) || maxOrient < 1)
+        problem = "Scored orientations must be a whole number of at least 1.";
+    else if (!radiusCtrl->GetValue().Trim().Trim(false).ToCDouble(&radius) || radius <= 0.0)
+        problem = "Boundary radius must be a number greater than 0.";
+    if (!problem.IsEmpty()) {
+        wxMessageBox(problem + "\n\n'Restore defaults' puts back the standard values.",
+                     "Placement settings", wxOK | wxICON_ERROR);
+        return false;
+    }
+    std::ofstream out("placement_settings.txt");
+    if (!out) {
+        wxMessageBox("Could not write placement_settings.txt in the run folder.",
+                     "Placement settings", wxOK | wxICON_ERROR);
+        return false;
+    }
+    out << "# Placement settings used by 'Process PDB' (written by the GUI).\n"
+        << "# Defaults: seed -873, cutoff 0.50, max_orientations 100,\n"
+        << "# boundary_radius 122.0 (Qbeta sphere) or 76.0 (TMV cylinder).\n"
+        << "seed " << seed << "\n"
+        << "cutoff " << cutoff << "\n"
+        << "max_orientations " << maxOrient << "\n"
+        << "boundary_radius " << radius << "\n";
+    return true;
 }
 
 void MyFrame::OnSelectProtein(wxCommandEvent& event) {
@@ -371,6 +447,9 @@ void MyFrame::OnProcessPDB(wxCommandEvent& event) {
     needed.Add("rotate_protein.py");
     if (!HaveFiles(needed, "Run ./setup.sh from the eviVLP repository to lay out and build the run folder."))
         return;
+
+    // The placement program reads its settings from placement_settings.txt.
+    if (!WritePlacementSettings()) return;
 
     // Remove the previous run's results, so a step that fails cannot be
     // mistaken for one that worked.
@@ -720,6 +799,8 @@ void MyFrame::OnZipFiles(wxCommandEvent& event)
     for (size_t i = 0; i < sizeof(optional) / sizeof(optional[0]); i++) {
         if (wxFileExists(stem + optional[i])) filesToZip.Add(stem + optional[i]);
     }
+    // ...and the placement settings the structure was built with.
+    if (wxFileExists("placement_settings.txt")) filesToZip.Add("placement_settings.txt");
 
     // Create timestamp for unique filename
     wxDateTime now = wxDateTime::Now();
