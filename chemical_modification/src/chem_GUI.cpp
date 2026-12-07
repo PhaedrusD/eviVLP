@@ -2023,7 +2023,10 @@ bool MyFrame::BuildMonomers()
         const wxString rtf = "top_all36_cgenff_CBD.rtf";
         wxArrayString missing;
         if (!RtfHasResidue(rtf, "NAA")) missing.Add("NAA");
-        if (wxFileExists("ntrm_clean.str") && !RtfHasResidue(rtf, "NPC")) missing.Add("NPC");
+        // RESI NPC belongs to a lysine job only; ntrm_clean.str may be left
+        // over from an earlier one.
+        if (selectedAminoAcid == "Lysine" && wxFileExists("ntrm_clean.str") &&
+            !RtfHasResidue(rtf, "NPC")) missing.Add("NPC");
         if (!missing.IsEmpty()) {
             statusText->AppendText("Error: " + rtf + " has no RESI " + wxJoin(missing, '/') +
                                    ". Run 'Create Novel Amino Acid' (it appends the modified "

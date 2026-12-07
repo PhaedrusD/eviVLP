@@ -441,8 +441,11 @@ bool FileProcessor::ProcessPgnFile(const std::string& aminoAcid) {
     // N-terminus (NPC) residue was built in this run if ntrm_clean.str exists.
     // Residue 1 of the coat protein is then mutated to NPC and the default
     // NTER patch suppressed; otherwise the slot is left empty.
+    // Only a lysine job builds that residue. A ntrm_clean.str left in the run
+    // folder by an earlier lysine job must not put NPC into a cysteine or
+    // tyrosine build.
     std::string ntermSlot;
-    {
+    if (abbrev == "lys") {
         std::ifstream probe("ntrm_clean.str");
         if (probe.is_open()) ntermSlot = "; first NONE; mutate 1 NPC";
     }
