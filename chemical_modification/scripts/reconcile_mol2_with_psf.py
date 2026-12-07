@@ -111,6 +111,49 @@ def main(mol2_in, psf, mol2_out):
             if f[5] != t:
                 atom_lines[idx-1] = atom_lines[idx-1].replace(f" {f[5]} ", f" {t:<5} ", 1) if f" {f[5]} " in atom_lines[idx-1] else atom_lines[idx-1]
         atom_block = ["@<TRIPOS>ATOM"] + atom_lines[:natom]
+
+    # --- tyrosine ring rule ---
+    # The six ring atoms of the tyrosine template are aromatic whatever was
+    # attached to the ring. obabel reads the ring from the built geometry, and
+    # with a substituent on CE2 it can write the CD2-CE2 bond as single, which
+    # leaves two three-valent carbons; CGenFF then rejects the molecule
+    # ("carbon radical, carbocation or carbanion not supported").
+    name_of = {i + 1: names[i] for i in range(natom)}
+    ring = {i for i, n in name_of.items() if n in ("CG", "CD1", "CD2", "CE1", "CE2", "CZ")}
+    oh = [i for i, n in name_of.items() if n == "OH"]
+    def set_type(idx, t):
+        f = atom_lines[idx-1].split()
+        if f[5] != t and f" {f[5]} " in atom_lines[idx-1]:
+            atom_lines[idx-1] = atom_lines[idx-1].replace(f" {f[5]} ", f" {t:<5} ", 1)
+    if len(ring) == 6 and oh:
+        changed = 0
+        for n, (i, j, o) in enumerate(kept):
+            if i in ring and j in ring and o != "ar":
+                kept[n] = (i, j, "ar"); changed += 1
+        for i in ring:
+            set_type(i, "C.ar")
+        set_type(oh[0], "O.3")
+        atom_block = ["@<TRIPOS>ATOM"] + atom_lines[:natom]
+        if changed:
+            print(f"tyrosine ring: {changed} ring bond(s) set to aromatic")
+
+    # --- valence check ---
+    # CGenFF skips a molecule with a carbon that is not four-valent. Say which
+    # atom it is here, where the bond list can still be looked at.
+    weight = {"1": 1.0, "2": 2.0, "3": 3.0, "ar": 1.5, "am": 1.0}
+    valence = {}
+    for i, j, o in kept:
+        for a in (i, j):
+            valence[a] = valence.get(a, 0.0) + weight.get(o, 1.0)
+    odd = [(name_of[i], valence.get(i, 0.0)) for i in sorted(elem)
+           if elem[i] == "C" and abs(valence.get(i, 0.0) - 4.0) > 0.01]
+    if odd:
+        print("WARNING: carbon(s) whose bond orders do not add up to 4: "
+              + ", ".join(f"{n} ({v:g})" for n, v in odd))
+        print("         CGenFF will reject this file. The bond orders come from the "
+              "geometry of the built residue; check the atoms picked on tab 2 and "
+              "the structure of the incoming molecule.")
+
     bond_block = ["@<TRIPOS>BOND"] + [f"{n:>6} {i:>6} {j:>6} {o:>2}"
                                       for n, (i, j, o) in enumerate(kept, 1)]
 

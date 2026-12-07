@@ -951,9 +951,15 @@ bool MyFrame::MakeMol2(const wxString& pdb, const wxString& psf, const wxString&
         statusText->AppendText("Error: obabel failed for " + pdb + "\n");
         return false;
     }
-    wxString cmd2 = "python3 reconcile_mol2_with_psf.py " + raw + " " + psf + " " + mol2;
+    // The script's report goes to the status pane: it names any carbon whose
+    // bond orders do not add up to four, which CGenFF would reject.
+    const wxString mol2Log = mol2.BeforeLast('.') + "_mol2.log";
+    wxString cmd2 = "python3 reconcile_mol2_with_psf.py " + raw + " " + psf + " " + mol2 +
+                    " > " + mol2Log + " 2>&1";
     statusText->AppendText("Running command: " + cmd2 + "\n");
-    if (system(cmd2.mb_str()) != 0 || !wxFileExists(mol2)) {
+    int rc2 = system(cmd2.mb_str());
+    ShowLogTail(mol2Log, 12);
+    if (rc2 != 0 || !wxFileExists(mol2)) {
         statusText->AppendText("Error: reconcile_mol2_with_psf.py failed for " + mol2 + "\n");
         return false;
     }
