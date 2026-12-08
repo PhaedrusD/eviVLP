@@ -6,10 +6,21 @@ working directory.  The GUI launches this script from eviVLP/GUI/.
 import os
 
 
-def nterm_slot():
-    """'; first NONE; mutate 1 NPC' when this run built an N-terminus residue.
-    Mirrors FileProcessor::ProcessPgnFile so the monomer and capsid agree."""
-    return "; first NONE; mutate 1 NPC" if os.path.exists("ntrm_clean.str") else ""
+def nterm_slot(first_subunit="TMV0.pdb"):
+    """'; first NONE; mutate 1 NPC' when residue 1 of the monomer is NPC.
+
+    The capsid follows the monomer it is assembled from: the slot is set when
+    the first residue of the first subunit file is named NPC, and not
+    otherwise. (It used to be set whenever ntrm_clean.str existed, so a
+    cysteine or tyrosine job run after a lysine job in the same folder asked
+    psfgen for an NPC residue that the job had not built.)"""
+    try:
+        for line in open(first_subunit):
+            if line.startswith(("ATOM", "HETATM")):
+                return "; first NONE; mutate 1 NPC" if line[17:21].strip() == "NPC" else ""
+    except OSError:
+        pass
+    return ""
 
 
 def main():
