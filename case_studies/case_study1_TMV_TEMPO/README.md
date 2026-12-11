@@ -6,10 +6,15 @@ protein by the single point mutation **T158K**. The nitroxide serves as an MRI
 contrast agent that is quenched/reduced in the presence of superoxide.
 
 The same publication also reports **nTMV–TEMPO**, in which TEMPO-azide is
-attached to wild-type **Tyr139** by diazonium coupling followed by CuAAC. That
-arm is not covered here. The two sites are 24.8 Å apart, and the paper
-attributes kTMV's improved performance to the greater solvent exposure of the
-lysine site.
+attached to wild-type **Tyr139** by diazonium coupling followed by CuAAC. The two
+sites are 24.8 Å apart, and the paper attributes kTMV's improved performance to
+the greater solvent exposure of the lysine site (ESI Fig. S2: the nitroxide
+oxygen is more than 1 nm from the nearest TMV atom 16 % of the time in
+kTMV–TEMPO against 2 % in nTMV–TEMPO). The kTMV arm is the construct built in
+the steps below; the nTMV arm is built the same way from
+`inputs/nTMV_tempo.pdb` with *Tyrosine* selected, and `validation/` compares the
+solvent-accessible surface area of the nitroxide oxygen on the two assembled rods;
+see `validation/README.md`.
 
 ## Inputs
 
@@ -293,10 +298,12 @@ using this case study's `*T1`/`*T2`/`*T3` values.**
 ## Scientific Record
 
 *To be completed by the author:* CGenFF version/date for the `RESI ONE`
-parameterisation; the MD protocol used for this case study, if any (engine,
-force field files, ensemble, timestep, duration); and whether the solvent-exposure
-comparison of Fig. S2 in the publication should be reproduced here and with which
-tool.
+parameterisation, and, once `validation/` has been run, the SASA of the nitroxide
+oxygen for both rods (mean and SD over the interior subunits, with the number of
+subunits) and the probe radius and radii set used. The comparison is of one
+minimised structure per rod, with no dynamics; Fig. S2 of the publication is a
+distance distribution from 40 ns of MD, so the two are related but not the same
+quantity.
 
 ## Limitations and assumptions
 

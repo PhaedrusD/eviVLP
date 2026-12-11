@@ -58,3 +58,6 @@ chemical_modification/data/par_GUI.prm
 
 # figure exports that can be regenerated (validation/hybrid_residue/plot_maps.py)
 validation/**/*.tif
+
+# Backup written by case_studies/.../map_override_atoms.py
+*.premap
