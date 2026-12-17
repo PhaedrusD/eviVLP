@@ -297,13 +297,36 @@ using this case study's `*T1`/`*T2`/`*T3` values.**
 
 ## Scientific Record
 
-*To be completed by the author:* CGenFF version/date for the `RESI ONE`
-parameterisation, and, once `validation/` has been run, the SASA of the nitroxide
-oxygen for both rods (mean and SD over the interior subunits, with the number of
-subunits) and the probe radius and radii set used. The comparison is of one
-minimised structure per rod, with no dynamics; Fig. S2 of the publication is a
-distance distribution from 40 ns of MD, so the two are related but not the same
-quantity.
+Both rods were built and measured on 2026-12-11 on macOS (Apple silicon) with the
+files in this folder, VMD 1.9.4a57 and NAMD 3.0b5.
+
+- **CGenFF.** The stream files came from the CGenFF web service; the header of the
+  nTMV-TEMPO stream reads "program version 4.0, for use with CGenFF topology and
+  parameter files version 5.0". The nTMV-TEMPO molecule was assigned with a
+  parameter penalty of 115 and a charge penalty of 40.8.
+- **Charge override.** For nTMV-TEMPO the override left a net charge of +1.125;
+  the remaining -0.125 e went onto the first carbon beyond the linker amine,
+  giving +1.000 over the 87 atoms of the residue.
+- **Structures.** 49 subunits (three turns of the helix), solvated, 800 steps of
+  minimisation and 1000 steps of dynamics (Minimize Capsid).
+- **Exposure of the nitroxide oxygen** (`validation/nitroxide_sasa.py`:
+  Shrake-Rupley, 960 points, probe 1.4 A, Bondi radii; mean +/- SD over the 15
+  interior subunits, 17 left out at each end):
+
+  | | kTMV-TEMPO (Lys158) | nTMV-TEMPO (Tyr139) |
+  |---|---|---|
+  | SASA of the oxygen (A^2) | 0.89 +/- 0.87 | 22.99 +/- 0.96 |
+  | Oxygen to nearest TMV atom (A) | 2.14 +/- 0.30 | 6.59 +/- 0.57 |
+  | SASA of the attached group (A^2) | 336 +/- 19 | 415 +/- 16 |
+
+  A second build of kTMV-TEMPO gave 1.47 +/- 1.32 A^2.
+
+This order is opposite to the one in the publication, where the kTMV-TEMPO
+nitroxide is the more exposed (ESI Fig. S2, from 40 ns of molecular dynamics).
+The values here come from one minimised structure of each rod: the nTMV-TEMPO
+input is an extended conformer that points away from the rod, and the kTMV-TEMPO
+conformer lies along the rod surface. They compare those two conformers and are
+not a test of the published result. See `validation/README.md`.
 
 ## Limitations and assumptions
 
